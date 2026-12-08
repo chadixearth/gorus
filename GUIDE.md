@@ -17,6 +17,7 @@ Contents
 11. [Measuring quality and speed](#11-measuring-quality-and-speed)
 12. [Environment variables](#12-environment-variables)
 13. [Troubleshooting](#13-troubleshooting)
+14. [Updating](#14-updating)
 
 ---
 
@@ -325,3 +326,17 @@ After switching to an HTTP embedder, run `gorus reembed`. The built-in and model
 | The log keeps growing | `gorus compact`. |
 | Startup got slower | `gorus stats` shows `load ... from log` or `from snapshot`. A snapshot is written after large replays and after `compact`. |
 | `id prefix ... is ambiguous` | Use more characters of the id. |
+
+## 14. Updating
+
+gorus does not check for updates on its own: it makes no network calls you did not ask for. To hear about new versions, open the [repository](https://github.com/chadixearth/gorus) and choose **Watch → Custom → Releases**. Check what you run with `gorus version`; the [Releases](https://github.com/chadixearth/gorus/releases) page lists what changed.
+
+| Installed with | Update by |
+|---|---|
+| `go install` | Run `go install github.com/chadixearth/gorus/cmd/gorus@latest` again |
+| A binary from Releases | Download the new archive and replace the `gorus` file |
+| A build from source | `git pull`, then build again |
+
+On Windows, close Claude Code and any other program running `gorus mcp` first: a running program cannot be replaced. Restart the agent afterwards so the MCP server starts from the new file.
+
+Your memories are untouched: an update replaces the program, not `memories.jsonl`. If the index format changed, `index.snap` is rebuilt on the first load.

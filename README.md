@@ -18,7 +18,7 @@ gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -
 gorus search "jwt signing"
 ```
 
-Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
+To update later, run the same `go install` again or download the new binary; **Watch → Custom → Releases** on GitHub tells you when there is one. Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
 
 ## Features
 
