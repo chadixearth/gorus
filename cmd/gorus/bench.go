@@ -132,10 +132,10 @@ func bench(n, q int) error {
 	}
 	single := time.Since(t) / singles
 
-	pct := func(l []time.Duration, p float64) time.Duration {
+	pct := func(l []time.Duration, p float64) string {
 		l = append([]time.Duration(nil), l...)
 		sort.Slice(l, func(i, j int) bool { return l[i] < l[j] })
-		return l[min(len(l)-1, int(p*float64(len(l))))].Round(time.Microsecond)
+		return dur(l[min(len(l)-1, int(p*float64(len(l))))])
 	}
 	fmt.Printf("memories      %d (%s on disk, %d terms, %d entities, vectors %s in RAM)\n", added, human(stats.FileBytes), stats.Terms, stats.Entities, human(stats.VectorBytes))
 	fmt.Printf("bulk insert   %s  (%.0f memories/s)\n", bulk.Round(time.Millisecond), float64(added)/bulk.Seconds())

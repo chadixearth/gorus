@@ -77,7 +77,7 @@ Search output looks like this, and is what an agent receives:
 ```
 [da8a1c02e9f4] decision #auth #security · 2026-12-07 · 1.00
 Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret
-(1 hits, load 518µs, search 210µs)
+(1 hit, load 518µs, search 210µs)
 ```
 
 The number after the date is the fused relevance score, from 0 to 1. It is relative to the best keyword and vector matches in the store, so read it as a ranking, not as a probability.

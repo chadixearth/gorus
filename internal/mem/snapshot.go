@@ -27,7 +27,7 @@ const (
 	snapMagic    = "GORUSIX1"
 	snapTrailer  = "END!"
 	snapTail     = 4 + len(snapTrailer) // CRC-32C of the body, then the trailer
-	indexVersion = 4                    // bump when tokenization or index layout changes
+	indexVersion = 5                    // bump when tokenization or index layout changes
 )
 
 func (s *Store) snapSig() string {

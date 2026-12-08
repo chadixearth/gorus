@@ -37,6 +37,11 @@ func TestTokens(t *testing.T) {
 			t.Errorf("Tokens missing %q in %v", want, got)
 		}
 	}
+	for in, want := range map[string]string{"JWTs": "jwt", "APIs": "api", "URLs": "url", "the IDs": "id", "PDFs": "pdf", "HTTPServer": "server"} {
+		if got := Tokens(in); !slices.Contains(got, want) {
+			t.Errorf("Tokens(%q) = %v, want it to contain %q", in, got, want)
+		}
+	}
 	if slices.Contains(got, "the") {
 		t.Errorf("stopword kept: %v", got)
 	}
@@ -78,6 +83,17 @@ func TestSearchRanksRelevantFirst(t *testing.T) {
 		if h.M.Kind != "pattern" {
 			t.Errorf("kind filter leaked %q", h.M.Kind)
 		}
+	}
+}
+
+// The examples in the README and the guide must work as written.
+func TestReadmeExample(t *testing.T) {
+	s := newStore(t)
+	want := mustAdd(t, s, Memory{Text: "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret", Kind: "decision", Tags: []string{"auth"}})
+	mustAdd(t, s, Memory{Text: "Postgres deadlocks on orders were fixed by locking rows in id order", Kind: "lesson", Tags: []string{"db"}})
+	mustAdd(t, s, Memory{Text: "Run integration tests with GORUS_HOME pointed at a temp dir", Kind: "pattern"})
+	if hits, _ := s.Search(Query{Text: "jwt signing", K: 3}); len(hits) == 0 || hits[0].M.ID != want {
+		t.Errorf(`"jwt signing" did not find the RS256 memory first: %+v`, hits)
 	}
 }
 

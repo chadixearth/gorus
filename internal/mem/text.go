@@ -22,6 +22,7 @@ func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) 
 // Tokens turns text into lowercase, stemmed, stopword-free index terms.
 // Identifiers are split (camelCase, snake_case) and their joined form is kept
 // as well, so "memorySearch", "memory_search" and "memory search" all match.
+// A plural acronym stays one word: "JWTs" is "jwt", not "jw" and "ts".
 //
 // Tokens returned for ASCII input may share memory with one lowered copy of s;
 // clone them before keeping them long term.
@@ -55,6 +56,9 @@ func tokensASCII(s string) []string {
 		if y <= x {
 			return false
 		}
+		if acronymPlural(s[x:y]) {
+			y--
+		}
 		if p := lower[x:y]; len(p) >= 2 {
 			if _, stop := stopwords[p]; !stop {
 				out = append(out, stem(p))
@@ -87,7 +91,7 @@ func tokensASCII(s string) []string {
 			}
 			if k > ps {
 				p := s[k-1]
-				if (isLowerB(p) && isUpperB(c)) || (isUpperB(p) && isUpperB(c) && k+1 < b && isLowerB(s[k+1])) {
+				if (isLowerB(p) && isUpperB(c)) || (isUpperB(p) && isUpperB(c) && k+1 < b && isLowerB(s[k+1]) && !(s[k+1] == 's' && (k+2 == b || !isLowerB(s[k+2])))) {
 					if emit(ps, k) {
 						parts++
 					}
@@ -135,7 +139,11 @@ func tokensUnicode(s string) []string {
 func appendWord(out []string, w string) []string {
 	parts := splitIdent(w)
 	for _, p := range parts {
+		plural := acronymPlural(p)
 		p = strings.ToLower(p)
+		if plural {
+			p = p[:len(p)-1]
+		}
 		if len(p) < 2 {
 			continue
 		}
@@ -152,6 +160,31 @@ func appendWord(out []string, w string) []string {
 	return out
 }
 
+// acronymPlural reports a word of capitals (and digits) ending in a plural
+// "s", like "APIs" or "PDFs": the "s" is dropped before stemming, which keeps
+// words ending in "is" ("analysis") as they are.
+func acronymPlural(w string) bool {
+	if len(w) < 3 || w[len(w)-1] != 's' {
+		return false
+	}
+	upper := 0
+	for _, r := range w[:len(w)-1] {
+		switch {
+		case unicode.IsUpper(r):
+			upper++
+		case !unicode.IsDigit(r):
+			return false
+		}
+	}
+	return upper >= 2
+}
+
+// pluralAcronym reports a lone "s" after capitals ("JWTs", "APIs", "URLs"): a
+// plural, not the start of a new word as in "HTTPServer".
+func pluralAcronym(rs []rune, i int) bool {
+	return rs[i] == 's' && (i+1 == len(rs) || !unicode.IsLower(rs[i+1]))
+}
+
 func splitIdent(w string) []string {
 	var parts []string
 	for _, seg := range strings.Split(w, "_") {
@@ -163,7 +196,7 @@ func splitIdent(w string) []string {
 		for i := 1; i < len(rs); i++ {
 			p, c := rs[i-1], rs[i]
 			if (unicode.IsLower(p) && unicode.IsUpper(c)) ||
-				(unicode.IsUpper(p) && unicode.IsUpper(c) && i+1 < len(rs) && unicode.IsLower(rs[i+1])) {
+				(unicode.IsUpper(p) && unicode.IsUpper(c) && i+1 < len(rs) && unicode.IsLower(rs[i+1]) && !pluralAcronym(rs, i+1)) {
 				parts = append(parts, string(rs[st:i]))
 				st = i
 			}

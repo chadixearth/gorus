@@ -270,7 +270,7 @@ func run(cmd string, args []string) error {
 		} else {
 			fmt.Println(mem.RenderQuery(hits, query, *budget, *maxChars))
 		}
-		fmt.Fprintf(os.Stderr, "(%d hits, load %s, search %s)\n", len(hits), st.LoadTime.Round(time.Microsecond), took.Round(time.Microsecond))
+		fmt.Fprintf(os.Stderr, "(%s, load %s, search %s)\n", plural(len(hits), "hit"), dur(st.LoadTime), dur(took))
 		return nil
 
 	case "get":
@@ -442,7 +442,7 @@ func run(cmd string, args []string) error {
 		if s.StaleVectors > 0 {
 			fmt.Printf("  (%d memories without vectors: run gorus reembed)", s.StaleVectors)
 		}
-		fmt.Printf("\nload       %s from %s (vectors %s in RAM)\npath       %s\n", st.LoadTime.Round(time.Microsecond), s.LoadedFrom, human(s.VectorBytes), s.Path)
+		fmt.Printf("\nload       %s from %s (vectors %s in RAM)\npath       %s\n", dur(st.LoadTime), s.LoadedFrom, human(s.VectorBytes), s.Path)
 		printCounts("namespaces", s.Namespaces)
 		printCounts("kinds", s.Kinds)
 		if s.BadLines > 0 {
@@ -494,7 +494,7 @@ func run(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "gorus %s mcp: %s, ns=%q, loaded in %s\n", version, home(), *ns, st.LoadTime.Round(time.Microsecond))
+		fmt.Fprintf(os.Stderr, "gorus %s mcp: %s, ns=%q, loaded in %s\n", version, home(), *ns, dur(st.LoadTime))
 		return (&mcp.Server{Store: st, NS: *ns, Version: version}).Serve(os.Stdin, os.Stdout)
 
 	case "eval":
@@ -532,6 +532,22 @@ func printCounts(label string, m map[string]int) {
 		parts = append(parts, fmt.Sprintf("%s=%d", k, m[k]))
 	}
 	fmt.Printf("%-10s %s\n", label, strings.Join(parts, " "))
+}
+
+// dur formats a measured time. Windows clocks tick about every 0.5 ms, so a
+// faster step measures as zero there: say so instead of printing "0s".
+func dur(d time.Duration) string {
+	if d <= 0 {
+		return "<1ms"
+	}
+	return d.Round(time.Microsecond).String()
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }
 
 func human(n int64) string {
