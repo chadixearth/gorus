@@ -32,6 +32,8 @@ internal/mcp/server.go   MCP JSON-RPC over stdio: memory_search/store/forget/rel
 
 Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line; superseded and deleted lines are removed by `gorus compact`, which also runs on its own once the log is mostly dead lines. The log is plain text: you can read, grep or back it up.
 
+Full documentation: **[GUIDE.md](GUIDE.md)** (install, Claude Code setup, every command and MCP tool, embedders, import, maintenance, eval, troubleshooting).
+
 ## Build
 
 ```

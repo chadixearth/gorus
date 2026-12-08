@@ -45,10 +45,11 @@ usage: gorus <command> [args] [flags]
   version
 
 storage   GORUS_HOME (default ~/.gorus)
-embedder  built-in hashing embedder; set GORUS_EMBED_URL (OpenAI-compatible
-          /v1/embeddings, e.g. http://127.0.0.1:11434/v1/embeddings for Ollama),
-          GORUS_EMBED_MODEL and optionally GORUS_EMBED_KEY for a neural model;
-          GORUS_DIM sets the hashing embedder's dimensions (default 512)
+embedder  hashing by default; "gorus model pull minishlab/potion-base-8M" for a
+          semantic model; or GORUS_EMBED_URL (OpenAI-compatible /v1/embeddings),
+          GORUS_EMBED_MODEL, GORUS_EMBED_KEY for an HTTP model. GORUS_EMBEDDER
+          overrides (hash | http | model:<name>); GORUS_DIM sets hash dimensions
+guide     GUIDE.md
 namespace GORUS_NS sets the default namespace for mcp`
 
 func main() {

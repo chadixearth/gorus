@@ -1,0 +1,318 @@
+# gorus: complete guide
+
+gorus is a long-term memory for AI agents: one Go binary that stores short notes ("memories"), finds them again by keyword and meaning, and serves them to Claude Code (or any MCP client) in a few hundred tokens.
+
+Contents
+
+1. [Install](#1-install)
+2. [Five-minute tour](#2-five-minute-tour)
+3. [Concepts](#3-concepts)
+4. [Connect it to Claude Code and other agents](#4-connect-it-to-claude-code-and-other-agents)
+5. [Choose an embedder](#5-choose-an-embedder)
+6. [Command reference](#6-command-reference)
+7. [MCP tool reference](#7-mcp-tool-reference)
+8. [Writing good memories](#8-writing-good-memories)
+9. [Importing what you already have](#9-importing-what-you-already-have)
+10. [Storage, backup and maintenance](#10-storage-backup-and-maintenance)
+11. [Measuring quality and speed](#11-measuring-quality-and-speed)
+12. [Environment variables](#12-environment-variables)
+13. [Troubleshooting](#13-troubleshooting)
+
+---
+
+## 1. Install
+
+You need Go 1.26 or newer (`go version`). Nothing else.
+
+```bash
+git clone https://github.com/chadixearth/GoRusEmbeddings.git
+cd GoRusEmbeddings
+go build -trimpath -ldflags "-s -w" -o bin/gorus.exe ./cmd/gorus     # Windows
+go build -trimpath -ldflags "-s -w" -o bin/gorus ./cmd/gorus         # macOS / Linux
+go test ./...                                                       # optional
+```
+
+Put `bin/` on your `PATH`, or call the binary by its full path. The examples below write `gorus`.
+
+Check it works:
+
+```bash
+gorus version
+gorus stats
+```
+
+## 2. Five-minute tour
+
+```bash
+# store a few memories
+gorus add "Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret" -kind decision -tags auth,security -imp 5
+gorus add "Postgres deadlocks on orders were fixed by locking rows in id order" -kind lesson -tags db
+gorus add "Run integration tests with GORUS_HOME pointed at a temp dir" -kind pattern
+
+# find them again
+gorus search "jwt signing"
+gorus search "database deadlock" -k 3 -json
+
+# follow links and inspect
+gorus list
+gorus get da8a              # any unique 4+ character prefix of an id
+gorus related da8a          # memories sharing identifiers, names or tags
+
+# change your mind
+gorus add "Use EdDSA JWTs in AuthService (RS256 keys were too slow to rotate)" -id da8a   # update in place
+gorus forget da8a
+```
+
+Search output looks like this, and is what an agent receives:
+
+```
+[da8a1c02e9f4] decision #auth #security · 2026-12-07 · 1.00
+Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret
+(1 hits, load 518µs, search 210µs)
+```
+
+The number after the date is the fused relevance score (the best hit is scaled to 1.00).
+
+## 3. Concepts
+
+| Concept | Meaning |
+|---|---|
+| **Memory** | A short text plus metadata: `id`, `kind`, `tags`, `importance` (1-5), `ns`, `source`, timestamps. |
+| **Kind** | A free-form label. The conventions are `decision`, `lesson`, `pattern`, `fact`, `event`, `note`. Search can filter on it. |
+| **Tags** | Labels that count twice in keyword scoring and link memories in the entity graph. `-tags` on search *requires* them. |
+| **Importance** | 1-5. Above 3 nudges a memory up the ranking (+8% per step), below 3 down. Relevance still dominates. |
+| **Namespace** (`ns`) | A partition, usually one per project. An empty namespace is global. A search with `-ns X` sees X plus global memories; the CLI with no `-ns` sees everything. |
+| **Dedup** | On write, an identical text, or a near-identical one (cosine ≥ 0.92 with the hashing embedder) in the same namespace, updates the existing memory instead of adding one: the newest wording wins and the tags are merged. `-no-dedup` turns this off. |
+| **Entities** | Identifiers (`refreshSession`, `billing_gateway`), paths, acronyms, proper nouns and `#tags`, pulled out by rules (no LLM). Search adds up to `-expand` memories that share rare entities with the top hits ("linked by authservice"). |
+| **Recency** | Memories touched in the last weeks get up to +20%, fading with a 45-day time constant. |
+
+How a search works:
+
+1. **BM25** keyword scoring over stemmed words, split identifiers and tags.
+2. **Vector similarity**: a fast bit-level prefilter over every memory, then an exact rescoring of the best candidates.
+3. **Fusion**: both lists are scaled to their best score and mixed 50/50, then the recency and importance boost is applied.
+4. **Diversity**: a result nearly identical to a better one is skipped.
+5. **Graph expansion**: linked memories are appended.
+6. **Rendering**: long memories are cut to the sentences that contain query words, and the whole answer is kept under the token budget.
+
+## 4. Connect it to Claude Code and other agents
+
+### Claude Code
+
+```bash
+claude mcp add gorus -- C:\path\to\bin\gorus.exe mcp
+```
+
+One store per project:
+
+```bash
+claude mcp add gorus -- C:\path\to\bin\gorus.exe mcp -ns my-project
+```
+
+With `-ns`, the server writes to that namespace and searches it plus global memories. Restart Claude Code, then run `/mcp`: `gorus` should be listed with six tools.
+
+The server sends agents these instructions on connect: search before non-trivial work, then store **one** dense line after finishing. To make the habit explicit, add this to your `CLAUDE.md`:
+
+```markdown
+## Memory
+- Before non-trivial work: `memory_search` with 2-5 keywords; use what it returns.
+- After finishing: `memory_store` ONE line (kind: decision | lesson | pattern | fact | event) that keeps the why and names the commit/PR.
+- Never store credentials.
+```
+
+### Other MCP clients (Cursor, Codex, Gemini CLI, OpenCode, ...)
+
+Any client that runs stdio MCP servers works. The server command is `gorus mcp` (optionally `-ns <name>`). For example, a JSON config:
+
+```json
+{
+  "mcpServers": {
+    "gorus": { "command": "C:\\path\\to\\bin\\gorus.exe", "args": ["mcp", "-ns", "my-project"] }
+  }
+}
+```
+
+Supported MCP protocol versions: 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25.
+
+### Several agents at once
+
+Several processes can share one store. Writes take an OS file lock and append to the log; every reader picks up the new lines before its next search. A memory written from the CLI is visible to a running MCP server immediately, with no restart.
+
+### Scripts and other tools
+
+Use the CLI with `-json` for machine-readable output, or `gorus export` for the raw JSONL.
+
+## 5. Choose an embedder
+
+The embedder turns text into vectors for meaning-based matching. Keyword matching (BM25) works the same with all of them.
+
+| Embedder | Setup | Strengths | Measured (eval MRR@10 / paraphrase R@5) |
+|---|---|---|---|
+| `hash` (default) | none | instant, offline, typo and identifier tolerant | 0.769 / 17% |
+| `model:potion-base-8M` | `gorus model pull minishlab/potion-base-8M` | understands synonyms and rewording; 7.6 MiB; still microseconds per memory | **0.800 / 37%** |
+| `http` | an OpenAI-compatible embeddings server | large neural models (Ollama, LM Studio, OpenAI) | not measured here |
+
+**Recommended:** the static model.
+
+```bash
+gorus model pull minishlab/potion-base-8M   # downloads ~30 MB from Hugging Face, stores 7.6 MiB, makes it active
+gorus reembed                               # recompute vectors for memories already stored
+gorus model list                            # shows the active embedder and installed models
+```
+
+Switch at any time with `gorus model use hash`, `gorus model use model:potion-base-8M` or `gorus model use http`, then run `gorus reembed`. Pass `-use=false` to `model pull` to download without switching. Only uncased BERT-WordPiece Model2Vec models are supported; the `minishlab/potion-*` family is. `potion-retrieval-32M` also works, but it scored lower on this eval.
+
+**HTTP embedder (Ollama example):**
+
+```bash
+ollama pull nomic-embed-text
+set GORUS_EMBED_URL=http://127.0.0.1:11434/v1/embeddings      # PowerShell: $env:GORUS_EMBED_URL="..."
+set GORUS_EMBED_MODEL=nomic-embed-text
+gorus reembed
+```
+
+HTTP vectors are saved in the log, so reloads make no network calls. Set `GORUS_EMBED_KEY` for hosted APIs.
+
+Which embedder wins: the `GORUS_EMBEDDER` env var, then `GORUS_EMBED_URL` (which means `http`), then the choice saved by `gorus model use` (in `$GORUS_HOME/embedder`), then `hash`.
+
+## 6. Command reference
+
+Flags can come before or after the positional arguments. Ids accept any unique prefix of 4+ characters.
+
+| Command | What it does | Flags |
+|---|---|---|
+| `add <text>` / `add -` | Store a memory (`-` reads stdin). Prints the id. | `-kind` `-tags a,b` `-imp 1-5` `-ns` `-id <update this>` `-src` `-no-dedup` |
+| `search <query>` | Hybrid search. | `-k 5` `-ns` `-kind a,b` `-tags a,b` (required) `-budget 800` tokens (0 = unlimited) `-max 700` chars per memory (0 = full) `-expand 2` `-json` |
+| `get <id>` | Full text and metadata of one memory. | |
+| `related <id>` | Memories sharing entities or similar text. | `-k 5` |
+| `forget <id>...` | Delete memories. | |
+| `list` | Newest first. | `-n 20` `-ns` `-kind` |
+| `import <path>...` | Import `.md`, `.txt`, `.jsonl` files or folders. | `-ns` `-kind` `-chunk 1200` |
+| `export` | Print every memory as JSONL (backup or migration). | |
+| `stats` | Counts, index size, embedder, load time and source (log or snapshot). | |
+| `compact` | Rewrite the log without superseded or deleted lines. | |
+| `reembed` | Recompute vectors after switching embedders. | |
+| `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`) |
+| `model pull <repo>` | Download and convert a Model2Vec model. | `-use=true` |
+| `model use <spec>` | Set the active embedder: `hash`, `model:<name or path>`, `http`. | |
+| `model list` | Active embedder and installed models. | |
+| `eval` | Retrieval quality on a labelled set. | `-data testdata/eval` `-emb hash,model:potion-base-8M` `-ablate` `-v` |
+| `bench` | Synthetic speed benchmark in a temporary store. | `-n 10000` `-q 500` |
+| `version` | Print the version. | |
+
+Examples:
+
+```bash
+echo "Long note from a file" | gorus add - -kind note -src notes.txt
+gorus search "auth" -kind decision,lesson -tags security -k 10 -budget 0
+gorus search "retry policy" -ns payments -json | jq '.[0].memory.text'
+gorus list -n 50 -ns payments
+```
+
+## 7. MCP tool reference
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `memory_search` | `query` (required), `k` (5), `kind`, `tags[]`, `ns`, `budget` (800), `expand` (2) | Compact text, one block per memory: `[id] kind #tags · date · score`, then the text |
+| `memory_store` | `text` (required), `kind`, `tags[]`, `importance`, `ns`, `id` (to update), `source` | The stored id, and whether it was merged into an existing memory |
+| `memory_forget` | `id[]` (required) | What was deleted |
+| `memory_related` | `id` (required), `k` (5) | Linked memories and the reason for each link |
+| `memory_get` | `id` (required) | Full text and metadata |
+| `memory_stats` | — | Counts per namespace and kind, index size, embedder |
+
+`memory_search`, `memory_related`, `memory_get` and `memory_stats` are marked read-only; `memory_forget` is marked destructive, so clients can ask before running it.
+
+## 8. Writing good memories
+
+Retrieval can only return what was written. What works best:
+
+- **One fact per memory, one line, with the why.** "Use RS256 for JWTs because HS256 shared a secret with CI" beats "auth stuff".
+- **Name the things.** Include identifiers, file paths, service names and error codes (`ECONNRESET`, `src/lib/auth.ts`, `BillingGateway`). They become entities that link memories and are matched exactly.
+- **Say where it came from.** Pass `source`: a commit, PR or file, so the memory can be checked later.
+- **Use `kind` consistently**, so `-kind decision` finds every decision.
+- **Update, don't pile up.** Pass `-id` (or `id`) when a fact changes. Near-duplicates are merged automatically anyway.
+- **Forget stale facts.** A wrong memory is worse than none.
+- **Never store secrets.** The log is plain text.
+
+## 9. Importing what you already have
+
+```bash
+gorus import ~/.claude/projects/<project>/memory -ns my-project
+gorus import docs/decisions notes.txt -kind note
+gorus import old-export.jsonl
+```
+
+- `.md`: frontmatter is honoured (`name`, `description`, `type` becomes the kind), and long files are split at headings into chunks of up to `-chunk` characters. `MEMORY.md` index files are skipped.
+- `.txt`: chunked by paragraph.
+- `.jsonl`: one memory per line, in the same format `gorus export` writes.
+- Dotfiles, `node_modules` and `vendor` are skipped. Re-importing is safe: duplicates are merged.
+
+## 10. Storage, backup and maintenance
+
+Everything lives in `GORUS_HOME` (default `~/.gorus`):
+
+| File | Purpose |
+|---|---|
+| `memories.jsonl` | The source of truth: an append-only log, one JSON record per line. Readable, greppable, diffable. |
+| `index.snap` | A cache of the built index for fast startup. Safe to delete; it is rebuilt automatically. |
+| `store.lock` | The cross-process write lock. |
+| `embedder` | The embedder chosen with `gorus model use`. |
+| `models/*.gmodel` | Downloaded static models. |
+
+- **Backup:** copy `memories.jsonl`, or run `gorus export > backup.jsonl`. Restore with `gorus import backup.jsonl` into an empty `GORUS_HOME`.
+- **Compaction:** updates and deletes append lines. `gorus compact` rewrites the log, and it runs on its own once dead lines outnumber live ones by about 2 to 1 (plus 2,000).
+- **Snapshot:** written when a load had to replay 1,000+ lines over 1,000+ memories, and after compaction. It is used only if the log still begins with the exact bytes it was built from (CRC-32C check); otherwise it is ignored and the log is replayed.
+- **Moving stores:** point `GORUS_HOME` anywhere, for example one folder per client project.
+
+## 11. Measuring quality and speed
+
+```bash
+gorus eval                                         # active embedder, default settings
+gorus eval -emb hash,model:potion-base-8M          # compare embedders
+gorus eval -ablate -v                              # every technique switched off or tuned, plus the misses
+gorus eval -data path/to/my-eval                   # your own set
+gorus bench -n 100000                              # speed on synthetic data (temporary store)
+```
+
+Your own eval set is a folder with two files:
+
+```jsonl
+// corpus.jsonl
+{"id": "m1", "text": "Use RS256 JWTs in AuthService ...", "kind": "decision", "tags": ["auth"]}
+// queries.jsonl  (relevant: [] marks a question the store cannot answer)
+{"q": "why did we drop HS256", "relevant": ["m1"], "type": "paraphrase"}
+```
+
+The metrics:
+
+- **R@1, R@5**: share of relevant memories found at rank 1 and in the top 5.
+- **MRR@10**: mean reciprocal rank of the first relevant hit.
+- **none-top**: for no-answer queries, the mean top score and how many returned nothing.
+- **tokens/q**: rendered size of the top 5.
+
+## 12. Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GORUS_HOME` | `~/.gorus` | Store directory |
+| `GORUS_NS` | empty | Default namespace for `gorus mcp` |
+| `GORUS_EMBEDDER` | saved choice, else `hash` | `hash`, `http` or `model:<name or path>` |
+| `GORUS_DIM` | 512 | Dimensions of the hashing embedder (64 or more) |
+| `GORUS_EMBED_URL` | empty | OpenAI-compatible `/v1/embeddings` endpoint; selects `http` |
+| `GORUS_EMBED_MODEL` | `nomic-embed-text` | Model name sent to that endpoint |
+| `GORUS_EMBED_KEY` | empty | Bearer key for that endpoint |
+
+After changing the embedder or `GORUS_DIM`, run `gorus reembed`.
+
+## 13. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `no memories matched` for a reworded question | The hashing embedder only matches shared words and character n-grams. Install the static model (section 5), add keywords to the query, or name the entity. |
+| `loading model "...": ... (try: gorus model pull ...)` | The active embedder names a model that isn't installed: run the suggested `model pull`, or `gorus model use hash`. |
+| Results look stale after switching embedders | Run `gorus reembed`. |
+| An agent doesn't see `gorus` tools | Run `/mcp` in Claude Code; check the binary path in `claude mcp add`; run `gorus mcp` by hand. It should print `gorus 0.1.0 mcp: <home> ...` on stderr and wait for input. |
+| Every search returns something, even nonsense | By design: the top hit always scores 1.00 after fusion. Judge by content, use `-json` to see `sim` (vector cosine) and `cov` (share of the query's rare words found), or filter with `-kind`/`-tags`. |
+| The log keeps growing | `gorus compact`. |
+| Startup got slower | `gorus stats` shows `load ... from log` or `from snapshot`. A snapshot is written after large replays and after `compact`. |
+| `id prefix ... is ambiguous` | Use more characters of the id. |
