@@ -11,7 +11,7 @@ type: software
 authors:
   - family-names: Legaspi
     given-names: Richard
-version: 0.1.1
+version: 0.1.2
 date-released: 2026-12-08
 license: MIT
 url: "https://chadixearth.github.io/gorus/"

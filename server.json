@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chadixearth/gorus",
+  "title": "gorus",
+  "description": "Fast local long-term memory for AI agents: BM25, vector search and entity graph in one Go binary.",
+  "version": "0.1.2",
+  "websiteUrl": "https://chadixearth.github.io/gorus/",
+  "icons": [
+    {
+      "src": "https://chadixearth.github.io/gorus/logo.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    },
+    {
+      "src": "https://chadixearth.github.io/gorus/logo.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/chadixearth/gorus",
+    "source": "github",
+    "id": "1487905011"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/chadixearth/gorus:0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "GORUS_NS",
+          "description": "Default namespace (e.g. project name). Empty searches all namespaces.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "GORUS_HOME",
+          "description": "Directory for memories.jsonl and index.snap inside the container.",
+          "default": "/data",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

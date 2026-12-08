@@ -16,14 +16,30 @@
 
 ## Quick start
 
+**Install** (no Go required — downloads the verified binary from [Releases](https://github.com/chadixearth/gorus/releases)):
+
 ```bash
-go install github.com/chadixearth/gorus/cmd/gorus@latest   # or download a binary from Releases
-claude mcp add gorus --scope user -- gorus mcp             # give Claude Code long-term memory
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex
+```
+
+Or with **Go 1.22+**: `go install github.com/chadixearth/gorus/cmd/gorus@latest` (or Docker: `docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus`).
+
+**Use & connect to Claude Code:**
+
+```bash
+gorus model pull minishlab/potion-base-8M             # optional 7.6 MiB pure-Go semantic model (recommended)
+claude mcp add gorus --scope user -- gorus mcp        # give Claude Code long-term memory
 gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth
 gorus search "jwt signing"
 ```
 
-To update later, run the same `go install` again or download the new binary; **Watch → Custom → Releases** on GitHub tells you when there is one. Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
+To update later, re-run the installer, run `go install` again, or download the new binary; **Watch → Custom → Releases** on GitHub tells you when there is one. Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
 
 ## Features
 

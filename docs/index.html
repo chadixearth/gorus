@@ -39,8 +39,8 @@
    "url": "https://chadixearth.github.io/gorus/",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows, macOS, Linux",
-   "softwareVersion": "0.1.1",
-   "dateModified": "2026-12-07",
+   "softwareVersion": "0.1.2",
+   "dateModified": "2026-12-08",
    "license": "https://opensource.org/licenses/MIT",
    "codeRepository": "https://github.com/chadixearth/gorus",
    "downloadUrl": "https://github.com/chadixearth/gorus/releases",
@@ -151,7 +151,7 @@
    "tool": [
     {
      "@type": "HowToTool",
-     "name": "Go 1.26 or newer (only for go install)"
+     "name": "Go 1.22 or newer (only for go install)"
     }
    ],
    "step": [
@@ -159,7 +159,7 @@
      "@type": "HowToStep",
      "position": 1,
      "name": "Install gorus",
-     "text": "Run go install github.com/chadixearth/gorus/cmd/gorus@latest, or download a prebuilt binary for Windows, macOS or Linux (amd64 or arm64) from the GitHub releases page.",
+     "text": "Run the one-line installer for macOS/Linux (install.sh) or Windows PowerShell (install.ps1), run go install github.com/chadixearth/gorus/cmd/gorus@latest, or download a prebuilt binary from GitHub Releases.",
      "url": "https://chadixearth.github.io/gorus/#install"
     },
     {
@@ -294,7 +294,7 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
   <div class="wrap">
     <div class="hero">
       <div>
-        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.1</p>
+        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.2</p>
         <h1>gorus <span>&mdash; fast local memory for AI agents</span></h1>
         <p class="lead">gorus is an open-source, local-first memory server for AI agents, written in Go. It ships as one static binary with no Python, database server or GPU, exposes the same store through the Model Context Protocol (MCP) and a CLI, and finds memories with hybrid BM25 keyword and vector search plus an entity graph, within a token budget.</p>
         <div class="cta">
@@ -319,27 +319,27 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
   <section id="install" aria-labelledby="h-install">
     <div class="wrap">
       <h2 id="h-install">Install gorus and connect it to Claude Code</h2>
-      <p class="sub">One binary, no runtime. Pick either install route, then run the three quick-start lines.</p>
+      <p class="sub">One static binary, no Go or Python required. Every download is SHA-256 verified against <code>checksums.txt</code>.</p>
       <div class="two">
         <div class="codeblock">
-          <div class="lbl"><span>Install with Go 1.26+</span><button class="copy" type="button" data-target="c-go" aria-label="Copy go install command">Copy</button></div>
-          <pre><code id="c-go">go install github.com/chadixearth/gorus/cmd/gorus@latest</code></pre>
+          <div class="lbl"><span>macOS / Linux</span><button class="copy" type="button" data-target="c-sh" aria-label="Copy macOS and Linux install command">Copy</button></div>
+          <pre><code id="c-sh">curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh</code></pre>
         </div>
         <div class="codeblock">
-          <div class="lbl"><span>Or download a prebuilt binary</span><a href="https://github.com/chadixearth/gorus/releases" style="color:var(--code-ink);font-size:.78rem">GitHub releases</a></div>
-          <pre><code>Windows, macOS, Linux
-amd64 and arm64</code></pre>
+          <div class="lbl"><span>Windows (PowerShell)</span><button class="copy" type="button" data-target="c-ps" aria-label="Copy Windows PowerShell install command">Copy</button></div>
+          <pre><code id="c-ps">irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex</code></pre>
         </div>
       </div>
       <div class="stack" style="margin-top:22px">
         <div class="codeblock">
-          <div class="lbl"><span>Quick start: store, search, connect to Claude Code</span><button class="copy" type="button" data-target="c-quick" aria-label="Copy quick start commands">Copy</button></div>
-<pre><code id="c-quick">gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth -imp 5
+          <div class="lbl"><span>Quick start: semantic model, store, search, connect to Claude Code</span><button class="copy" type="button" data-target="c-quick" aria-label="Copy quick start commands">Copy</button></div>
+<pre><code id="c-quick">gorus model pull minishlab/potion-base-8M             # optional 7.6 MiB pure-Go semantic model (recommended)
+gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth -imp 5
 gorus search "jwt signing" -k 5 -budget 400
 claude mcp add gorus --scope user -- gorus mcp</code></pre>
         </div>
       </div>
-      <p class="note">Optional, recommended for paraphrase matching: <code>gorus model pull minishlab/potion-base-8M</code> downloads about 30 MB, stores a 7.6 MiB int8 file and makes it the active embedder; memories already stored need nothing else. Other MCP clients use the server command <code>gorus mcp</code>. Full setup is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
+      <p class="note">With Go 1.22+: <code>go install github.com/chadixearth/gorus/cmd/gorus@latest</code>. With Docker: <code>docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus</code>. Prebuilt archives for Windows, macOS and Linux (amd64 &amp; arm64) are on <a href="https://github.com/chadixearth/gorus/releases">GitHub Releases</a>. Full setup for Cursor, Codex, Gemini CLI and OpenCode is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
     </div>
   </section>
 
@@ -490,8 +490,8 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
         <h2>Details</h2>
         <ul>
           <li>License: <a href="https://github.com/chadixearth/gorus/blob/main/LICENSE">MIT</a></li>
-          <li>Version 0.1.1</li>
-          <li>Last updated: <time datetime="2026-12-07">2026-12-07</time></li>
+          <li>Version 0.1.2</li>
+          <li>Last updated: <time datetime="2026-12-08">2026-12-08</time></li>
         </ul>
       </div>
     </div>

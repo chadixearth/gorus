@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+.graphyloop
+bin
+docs
+testdata
+*.md
+*.out
+*.test.exe

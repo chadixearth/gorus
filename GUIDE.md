@@ -23,12 +23,30 @@ Contents
 
 ## 1. Install
 
-**Prebuilt binary (no Go needed).** Download the archive for your OS and CPU from [Releases](https://github.com/chadixearth/gorus/releases) (Windows, macOS, Linux; amd64 and arm64), unpack it, and put `gorus` on your `PATH`.
+**One-line install (no Go needed; SHA-256 verified against `checksums.txt`):**
 
-**With Go 1.26 or newer:**
+```bash
+# macOS / Linux (installs to ~/.local/bin; override with GORUS_INSTALL_DIR)
+curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell (installs to %LOCALAPPDATA%\Programs\gorus and adds it to user PATH)
+irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex
+```
+
+**Prebuilt binary (manual).** Download the archive for your OS and CPU from [Releases](https://github.com/chadixearth/gorus/releases) (Windows, macOS, Linux; amd64 and arm64), unpack it, and put `gorus` on your `PATH`.
+
+**With Go 1.22 or newer:**
 
 ```bash
 go install github.com/chadixearth/gorus/cmd/gorus@latest
+```
+
+**With Docker (stdio MCP server):**
+
+```bash
+docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus
 ```
 
 **From source:**
@@ -333,8 +351,10 @@ gorus does not check for updates on its own: it makes no network calls you did n
 
 | Installed with | Update by |
 |---|---|
+| `install.sh` / `install.ps1` | Re-run the install one-liner |
 | `go install` | Run `go install github.com/chadixearth/gorus/cmd/gorus@latest` again |
 | A binary from Releases | Download the new archive and replace the `gorus` file |
+| Docker | `docker pull ghcr.io/chadixearth/gorus:latest` |
 | A build from source | `git pull`, then build again |
 
 On Windows, close Claude Code and any other program running `gorus mcp` first: a running program cannot be replaced. Restart the agent afterwards so the MCP server starts from the new file.

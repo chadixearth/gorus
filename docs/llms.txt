@@ -3,7 +3,9 @@
 > gorus is fast, local, long-term memory for AI agents: one static Go binary that works as an MCP server and a CLI. It stores decisions, lessons and facts in a plain JSONL file and finds them again with hybrid BM25 + vector search plus an entity graph, returning compact results under a token budget. No Python, GPU, API key or database server is required. MIT licensed.
 
 Key facts:
-- Install: `go install github.com/chadixearth/gorus/cmd/gorus@latest`, or a prebuilt binary from https://github.com/chadixearth/gorus/releases (Windows, macOS, Linux; amd64, arm64).
+- Install (macOS/Linux): `curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh`
+- Install (Windows PowerShell): `irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex`
+- Install (Go 1.22+ / Docker / Releases): `go install github.com/chadixearth/gorus/cmd/gorus@latest`, `ghcr.io/chadixearth/gorus`, or prebuilt binaries from https://github.com/chadixearth/gorus/releases (Windows, macOS, Linux; amd64, arm64).
 - Claude Code: `claude mcp add gorus --scope user -- gorus mcp`. Works with any MCP client (Cursor, Codex, Gemini CLI, OpenCode).
 - MCP tools: memory_search, memory_store, memory_forget, memory_related, memory_get, memory_stats.
 - Writes take about a millisecond; a hybrid search over 100,000 memories has p95 latency under 10 ms on a laptop CPU.
