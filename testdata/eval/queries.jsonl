@@ -1,0 +1,150 @@
+{"q": "postgres deadlock lock ordering accounts", "relevant": ["m163"], "type": "keyword"}
+{"q": "skip locked job queue workers", "relevant": ["m015"], "type": "keyword"}
+{"q": "jwt clock skew tolerance mobile 401", "relevant": ["m040"], "type": "keyword"}
+{"q": "refresh token single-use revoke family", "relevant": ["m132"], "type": "keyword"}
+{"q": "retry budget inference gateway", "relevant": ["m072"], "type": "keyword"}
+{"q": "presigned PUT URLs browser upload S3", "relevant": ["m230"], "type": "keyword"}
+{"q": "strip EXIF GPS from photos", "relevant": ["m024"], "type": "keyword"}
+{"q": "pnpm store cache GitHub Actions", "relevant": ["m185"], "type": "keyword"}
+{"q": "turborepo remote cache CI minutes", "relevant": ["m036"], "type": "keyword"}
+{"q": "stripe webhook raw body signature verification", "relevant": ["m060"], "type": "keyword"}
+{"q": "redis eviction policy sessions instance", "relevant": ["m240"], "type": "keyword"}
+{"q": "kafka cooperative sticky rebalance deploys", "relevant": ["m109"], "type": "keyword"}
+{"q": "kafka dlq failed messages headers", "relevant": ["m056"], "type": "keyword"}
+{"q": "expand contract column rename", "relevant": ["m210"], "type": "keyword"}
+{"q": "login attempts rate limit captcha", "relevant": ["m084"], "type": "keyword"}
+{"q": "android notification channel trail alerts", "relevant": ["m192"], "type": "keyword"}
+{"q": "feature flag kill switch integration", "relevant": ["m043"], "type": "keyword"}
+{"q": "prometheus label cardinality OOM", "relevant": ["m100"], "type": "keyword"}
+{"q": "DST daily report cron did not run", "relevant": ["m016"], "type": "keyword"}
+{"q": "preStop sleep rolling deploy 502", "relevant": ["m233"], "type": "keyword"}
+{"q": "triton dynamic batching embedding throughput", "relevant": ["m035"], "type": "keyword"}
+{"q": "airflow catchup backfill runs starved pool", "relevant": ["m110"], "type": "keyword"}
+{"q": "transactional marketing email separate sending domains", "relevant": ["m144"], "type": "keyword"}
+{"q": "search relevance recency decay subject boost", "relevant": ["m237"], "type": "keyword"}
+{"q": "opsctl dry run destructive commands", "relevant": ["m034"], "type": "keyword"}
+{"q": "playwright retries trace on first retry", "relevant": ["m136"], "type": "keyword"}
+{"q": "keyset pagination audit log offset", "relevant": ["m193"], "type": "keyword"}
+{"q": "clickstream glacier lifecycle expire", "relevant": ["m114"], "type": "keyword"}
+{"q": "idempotency key concurrent requests 409 in_progress", "relevant": ["m090"], "type": "keyword"}
+{"q": "hermes android time-to-interactive", "relevant": ["m153"], "type": "keyword"}
+{"q": "is the long-lived login credential swapped out every time it's exchanged", "relevant": ["m132"], "type": "paraphrase"}
+{"q": "mutual blocking when concurrent writers touched balances in opposite sequence", "relevant": ["m163"], "type": "paraphrase"}
+{"q": "guarantee a single instance of the billing reconciler executes at a time", "relevant": ["m175"], "type": "paraphrase"}
+{"q": "why do big camera shots fail through our hosted lambda endpoints", "relevant": ["m157"], "type": "paraphrase"}
+{"q": "prevent a dogpile when a hot cached figure lapses", "relevant": ["m037"], "type": "paraphrase"}
+{"q": "mobile release went out with outdated deps via a loose lookup prefix", "relevant": ["m178"], "type": "paraphrase"}
+{"q": "payment notifications can show up out of sequence", "relevant": ["m235"], "type": "paraphrase"}
+{"q": "consumer kept getting kicked from the group because work was too slow", "relevant": ["m164"], "type": "paraphrase"}
+{"q": "schema changes executed as a dedicated one-off step ahead of rollout", "relevant": ["m180"], "type": "paraphrase"}
+{"q": "internal tool throttled by code host when fetching pull requests concurrently", "relevant": ["m011"], "type": "paraphrase"}
+{"q": "beta testers on iPhone don't receive alerts, wrong Apple gateway", "relevant": ["m082"], "type": "paraphrase"}
+{"q": "when do we prompt to allow alerts and did delaying it help", "relevant": ["m120"], "type": "paraphrase"}
+{"q": "abandoned toggles piling up, who is accountable and when they lapse", "relevant": ["m020"], "type": "paraphrase"}
+{"q": "keep personal info like emails out of our log vendor", "relevant": ["m116"], "type": "paraphrase"}
+{"q": "anniversary shown a calendar day too soon in the Americas", "relevant": ["m232"], "type": "paraphrase"}
+{"q": "processor quotas making the slowest calls even slower", "relevant": ["m028"], "type": "paraphrase"}
+{"q": "inference containers needed ninety seconds before serving traffic due to downloading artifacts", "relevant": ["m021"], "type": "paraphrase"}
+{"q": "model quality fell since learning and live paths treated clocks differently", "relevant": ["m106"], "type": "paraphrase"}
+{"q": "handing large tables between steps swelled the orchestrator metadata store", "relevant": ["m208"], "type": "paraphrase"}
+{"q": "how do we stop mailing recipients that hard-failed or reported spam", "relevant": ["m018"], "type": "paraphrase"}
+{"q": "user-defined properties created thousands of schema entries in search engine", "relevant": ["m050"], "type": "paraphrase"}
+{"q": "which config values get baked into browser javascript", "relevant": ["m042"], "type": "paraphrase"}
+{"q": "edited a hosting dashboard setting yet production still serves the stale one", "relevant": ["m013"], "type": "paraphrase"}
+{"q": "priority order between command-line switches, shell variables and settings file", "relevant": ["m046"], "type": "paraphrase"}
+{"q": "suite breaks on the last calendar day since it reads today's date", "relevant": ["m123"], "type": "paraphrase"}
+{"q": "test runner never exits since a cache connection stays alive", "relevant": ["m138"], "type": "paraphrase"}
+{"q": "every fresh lambda grabbed a db link until we ran out", "relevant": ["m052"], "type": "paraphrase"}
+{"q": "network gateway kills quiet DB sockets once thirty minutes pass", "relevant": ["m029"], "type": "paraphrase"}
+{"q": "unfinished chunked transfers quietly running up the storage bill", "relevant": ["m176"], "type": "paraphrase"}
+{"q": "stream output created countless little objects, merged later into bigger chunks", "relevant": ["m103"], "type": "paraphrase"}
+{"q": "same dedupe header sent with a changed payload, what comes back", "relevant": ["m017"], "type": "paraphrase"}
+{"q": "accessing browser state in a shared wrapper disabled static generation", "relevant": ["m105"], "type": "paraphrase"}
+{"q": "when can we push a patch over the air without app review", "relevant": ["m155"], "type": "paraphrase"}
+{"q": "a massive account dominated a shuffle and froze the stage", "relevant": ["m133"], "type": "paraphrase"}
+{"q": "we only keep a digest of customer secrets, displayed a single time", "relevant": ["m219"], "type": "paraphrase"}
+{"q": "error 40P01 LedgerWriter", "relevant": ["m163"], "type": "identifier"}
+{"q": "STRIPE_WEBHOOK_SECRET local dev", "relevant": ["m004"], "type": "identifier"}
+{"q": "P3009 migrate resolve", "relevant": ["m211"], "type": "identifier"}
+{"q": "413 FUNCTION_PAYLOAD_TOO_LARGE", "relevant": ["m157"], "type": "identifier"}
+{"q": "max.poll.interval.ms exceeded", "relevant": ["m164"], "type": "identifier"}
+{"q": "idle_in_transaction_session_timeout setting", "relevant": ["m096"], "type": "identifier"}
+{"q": "pg_try_advisory_lock 42017", "relevant": ["m175"], "type": "identifier"}
+{"q": "exit code 137 memory limit", "relevant": ["m162"], "type": "identifier"}
+{"q": "BadDeviceToken APNs", "relevant": ["m082"], "type": "identifier"}
+{"q": "src/lib/redis.ts singleton", "relevant": ["m088"], "type": "identifier"}
+{"q": "TURBO_TOKEN TURBO_TEAM", "relevant": ["m036"], "type": "identifier"}
+{"q": "?pgbouncer=true DATABASE_URL", "relevant": ["m161"], "type": "identifier"}
+{"q": "SEED_ADMIN_EMAIL missing", "relevant": ["m166"], "type": "identifier"}
+{"q": "__Host-bd_session cookie", "relevant": ["m074"], "type": "identifier"}
+{"q": "UPSTASH_REDIS_REST_URL edge middleware", "relevant": ["m183"], "type": "identifier"}
+{"q": "kid ag-2025-11", "relevant": ["m190"], "type": "identifier"}
+{"q": "CRON_SECRET Authorization header", "relevant": ["m220"], "type": "identifier"}
+{"q": "PrivacyInfo.xcprivacy rejection", "relevant": ["m038"], "type": "identifier"}
+{"q": "ORA-00060 extract", "relevant": ["m229"], "type": "identifier"}
+{"q": "SENTRY_AUTH_TOKEN build env", "relevant": ["m231"], "type": "identifier"}
+{"q": "postgress lock timout migrations", "relevant": ["m217"], "type": "typo"}
+{"q": "create index concurently transacton block", "relevant": ["m014"], "type": "typo"}
+{"q": "stripe webhok event dedup", "relevant": ["m121"], "type": "typo"}
+{"q": "redis KEYS comand blocked prodution", "relevant": ["m168"], "type": "typo"}
+{"q": "kafak partiton key merchant ordering", "relevant": ["m102"], "type": "typo"}
+{"q": "backfil batchs replica lag", "relevant": ["m032"], "type": "typo"}
+{"q": "heic convertion iphone uplods", "relevant": ["m187"], "type": "typo"}
+{"q": "dokcer buildx layer cach mode max", "relevant": ["m005"], "type": "typo"}
+{"q": "readyness probe vs liveness healtz", "relevant": ["m134"], "type": "typo"}
+{"q": "cuda driver mismach torch wheels", "relevant": ["m179"], "type": "typo"}
+{"q": "s3 key sensr reschedule mode", "relevant": ["m067"], "type": "typo"}
+{"q": "postmrk dkim spf invoices spam", "relevant": ["m171"], "type": "typo"}
+{"q": "hydraton mismatch toLocaleString dates", "relevant": ["m027"], "type": "typo"}
+{"q": "pgvector hnsw indx embedings dims", "relevant": ["m065"], "type": "typo"}
+{"q": "terrafrom state lok force unlock", "relevant": ["m061"], "type": "typo"}
+{"q": "why did we stop using HS256?", "relevant": ["m181"], "type": "question"}
+{"q": "what broke the nightly export last time?", "relevant": ["m189"], "type": "question"}
+{"q": "how long do access tokens last?", "relevant": ["m137"], "type": "question"}
+{"q": "what caused customers to be charged twice in February?", "relevant": ["m127"], "type": "question"}
+{"q": "what sizes of thumbnails do we generate?", "relevant": ["m182"], "type": "question"}
+{"q": "how do we verify the real type of uploaded files?", "relevant": ["m238"], "type": "question"}
+{"q": "which PagerDuty service pages payments on-call?", "relevant": ["m086"], "type": "question"}
+{"q": "how are money amounts stored in the database?", "relevant": ["m197"], "type": "question"}
+{"q": "why were JPY invoice amounts wrong?", "relevant": ["m140"], "type": "question"}
+{"q": "what tokenizer problem hurt the v4 search model rollout?", "relevant": ["m068"], "type": "question"}
+{"q": "why was Trailmate draining so much battery on hikes?", "relevant": ["m173"], "type": "question"}
+{"q": "how are opsctl release binaries signed?", "relevant": ["m064"], "type": "question"}
+{"q": "what did we do about the NAT gateway cost?", "relevant": ["m128"], "type": "question"}
+{"q": "what should we run right after a postgres major upgrade?", "relevant": ["m139"], "type": "question"}
+{"q": "how long are audit logs retained and can admins delete them?", "relevant": ["m115"], "type": "question"}
+{"q": "how much traffic can checkout handle before postgres saturates?", "relevant": ["m149"], "type": "question"}
+{"q": "when is the holiday deploy freeze?", "relevant": ["m003"], "type": "question"}
+{"q": "where do design tokens live?", "relevant": ["m107"], "type": "question"}
+{"q": "how long was downtime moving off Heroku Postgres?", "relevant": ["m023"], "type": "question"}
+{"q": "how do services handle GDPR user deletion?", "relevant": ["m122"], "type": "question"}
+{"q": "why is the webhook ingest host not proxied by Cloudflare?", "relevant": ["m188"], "type": "question"}
+{"q": "what has to happen before a prompt template change merges?", "relevant": ["m206"], "type": "question"}
+{"q": "why don't we run our own websockets for realtime?", "relevant": ["m111"], "type": "question"}
+{"q": "why did Go consumers fail to connect after moving to MSK?", "relevant": ["m113"], "type": "question"}
+{"q": "how are attachments scanned for viruses?", "relevant": ["m216"], "type": "question"}
+{"q": "idempotency key retention, body mismatch error and concurrent duplicates", "relevant": ["m019", "m017", "m090"], "type": "multi"}
+{"q": "access token lifetime and refresh token rotation", "relevant": ["m137", "m132"], "type": "multi"}
+{"q": "stripe webhook signing secret and raw body requirement", "relevant": ["m004", "m060"], "type": "multi"}
+{"q": "kafka offset commit strategy and dead letter handling", "relevant": ["m047", "m056"], "type": "multi"}
+{"q": "which S3 lifecycle rules do we have", "relevant": ["m114", "m176"], "type": "multi"}
+{"q": "APNs environment for TestFlight and Android notification channel id", "relevant": ["m082", "m192"], "type": "multi"}
+{"q": "db connection pool settings in Go and Python services", "relevant": ["m165", "m029"], "type": "multi"}
+{"q": "kubernetes health probes and graceful shutdown during deploys", "relevant": ["m134", "m233"], "type": "multi"}
+{"q": "how Riverflow partitions and compacts parquet on S3", "relevant": ["m030", "m103"], "type": "multi"}
+{"q": "airflow default retries and S3 sensor settings", "relevant": ["m145", "m067"], "type": "multi"}
+{"q": "Trailmate offline outbox replay and duplicate prevention", "relevant": ["m031", "m002"], "type": "multi"}
+{"q": "Next.js env var pitfalls: public prefix and redeploying", "relevant": ["m042", "m013"], "type": "multi"}
+{"q": "trace ids, PII redaction and debug log sampling", "relevant": ["m143", "m116", "m194"], "type": "multi"}
+{"q": "model promotion process and ranker v3 A/B result", "relevant": ["m048", "m130"], "type": "multi"}
+{"q": "avro schema compatibility mode and field renames", "relevant": ["m104", "m141"], "type": "multi"}
+{"q": "how do we shard the MongoDB cluster", "relevant": [], "type": "none"}
+{"q": "Kotlin coroutine cancellation in the Android widget", "relevant": [], "type": "none"}
+{"q": "Cassandra compaction strategy for metrics tables", "relevant": [], "type": "none"}
+{"q": "Unity game build pipeline settings", "relevant": [], "type": "none"}
+{"q": "Salesforce CRM lead field mapping", "relevant": [], "type": "none"}
+{"q": "GPU spot instance preemption handling", "relevant": [], "type": "none"}
+{"q": "WebAssembly plugin sandbox for opsctl", "relevant": [], "type": "none"}
+{"q": "Black Friday traffic forecast numbers", "relevant": [], "type": "none"}
+{"q": "rust borrow checker lifetime error in parser", "relevant": [], "type": "none"}
+{"q": "Azure Service Bus session queue settings", "relevant": [], "type": "none"}

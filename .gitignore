@@ -1,0 +1,5 @@
+bin/
+*.test.exe
+*.out
+.graphyloop/
+.claude/
