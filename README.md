@@ -24,10 +24,13 @@
 
 ## Quick start
 
-**1. Install** (no Go required — SHA-256 verified against `checksums.txt` from [Releases](https://github.com/chadixearth/gorus/releases)):
+**1. Install** (no Go required — Homebrew, SHA-256 verified installers, or [Releases](https://github.com/chadixearth/gorus/releases)):
 
 ```bash
-# macOS / Linux
+# macOS / Linux (Homebrew)
+brew install chadixearth/tap/gorus
+
+# macOS / Linux (curl)
 curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
 ```
 
@@ -46,6 +49,26 @@ claude mcp add gorus --scope user -- gorus mcp        # give Claude Code long-te
 gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth
 gorus search "jwt signing"
 ```
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=gorus&config=eyJjb21tYW5kIjoiZ29ydXMiLCJhcmdzIjpbIm1jcCJdfQ%3D%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22gorus%22%2C%22command%22%3A%22gorus%22%2C%22args%22%3A%5B%22mcp%22%5D%7D)
+
+<details>
+<summary><strong>What an actual Claude Code / MCP session looks like</strong></summary>
+
+Before touching auth code in a brand-new session, the agent calls `memory_search`:
+
+```text
+> memory_search(query="jwt signing auth", budget=800)
+
+[ee626af0d370] decision #auth · 2026-12-08 · 1.00
+Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret
+[e487967edc1f] decision #auth · 2026-12-08 · 0.50 · linked by #auth
+AuthService tokens expire after 15 minutes; refresh tokens rotate
+```
+
+~90 tokens spent instead of reading megabytes of notes or re-introducing HS256. After finishing the task, the agent saves one line with `memory_store` (~1 ms, automatically deduplicated).
+
+</details>
 
 <details>
 <summary><strong>Drop-in MCP configs for Cursor, Codex, Gemini CLI, OpenCode &amp; Docker</strong></summary>

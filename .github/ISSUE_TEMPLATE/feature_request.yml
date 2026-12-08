@@ -1,0 +1,18 @@
+name: Feature or retrieval improvement
+description: Suggest an improvement, new importer, MCP client guide, or retrieval idea
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow are you trying to improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: How would you like it to work? (Keep gorus's zero-dependency, offline-first design in mind.)
+    validations:
+      required: true

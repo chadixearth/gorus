@@ -151,8 +151,8 @@ footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
   <p>No Go toolchain, Python, Node.js, GPU or API key required. Every release archive is SHA-256 verified against <code>checksums.txt</code>.</p>
 
   <div class="codeblock">
-    <div class="lbl"><span>macOS / Linux</span><button class="copy" type="button" data-target="c1">Copy</button></div>
-    <pre><code id="c1">curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
+    <div class="lbl"><span>macOS / Linux (Homebrew or curl)</span><button class="copy" type="button" data-target="c1">Copy</button></div>
+    <pre><code id="c1">brew install chadixearth/tap/gorus   # or: curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
 gorus model pull minishlab/potion-base-8M
 claude mcp add gorus --scope user -- gorus mcp</code></pre>
   </div>

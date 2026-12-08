@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & ideas (GitHub Discussions)
+    url: https://github.com/chadixearth/gorus/discussions
+    about: Ask setup questions, share CLAUDE.md tips, or discuss retrieval ideas.
+  - name: Security vulnerability report
+    url: https://github.com/chadixearth/gorus/security/advisories/new
+    about: Report security issues privately instead of opening a public issue.

@@ -23,6 +23,12 @@ Contents
 
 ## 1. Install
 
+**Homebrew (macOS / Linux):**
+
+```bash
+brew install chadixearth/tap/gorus
+```
+
 **One-line install (no Go needed; SHA-256 verified against `checksums.txt`):**
 
 ```bash
@@ -351,6 +357,7 @@ gorus does not check for updates on its own: it makes no network calls you did n
 
 | Installed with | Update by |
 |---|---|
+| Homebrew | `brew upgrade chadixearth/tap/gorus` |
 | `install.sh` / `install.ps1` | Re-run the install one-liner |
 | `go install` | Run `go install github.com/chadixearth/gorus/cmd/gorus@latest` again |
 | A binary from Releases | Download the new archive and replace the `gorus` file |

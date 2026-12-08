@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a crash, wrong search result, data-safety issue, or MCP protocol problem
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `gorus ...`
+        2. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: gorus version & OS
+      placeholder: "gorus 0.1.2, macOS arm64 / Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client & embedder (if relevant)
+      placeholder: "Claude Code, Cursor, Codex / hash, potion-base-8M, Ollama"
