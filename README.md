@@ -9,6 +9,8 @@
 
 [Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Releases](https://github.com/chadixearth/gorus/releases)
 
+![gorus storing three memories and finding them again with a hybrid search, plus a linked memory from the entity graph](docs/demo.gif)
+
 ## Quick start
 
 ```bash
@@ -122,9 +124,9 @@ An HTTP embedder still works: set `GORUS_EMBED_URL` (and `GORUS_EMBED_MODEL`, `G
 
 | embedder | R@1 | R@5 | MRR@10 | paraphrase R@5 | tokens / query (top 5) |
 |---|---|---|---|---|---|
-| hash-512 (built in) | 74.3% | 79.0% | 0.766 | 17.1% | 284 |
-| potion-base-8M | 76.4% | 84.3% | 0.800 | 37.1% | 285 |
-| potion-retrieval-32M | 77.1% | 83.7% | 0.804 | 37.1% | 286 |
+| hash-512 (built in) | 74.3% | 79.0% | 0.766 | 17.1% | 285 |
+| potion-base-8M | 76.4% | 84.3% | 0.800 | 37.1% | 284 |
+| potion-retrieval-32M | 77.1% | 83.7% | 0.804 | 37.1% | 285 |
 
 With potion-base-8M, identifier, keyword and multi-answer queries are at 100% R@5, typos at 100% and questions at 100%. Paraphrases with no shared words stay the weak spot for a static model. potion-retrieval-32M scores about the same at four times the size (31.7 MiB), which is why the 8M model is the one recommended.
 

@@ -16,7 +16,12 @@
 <meta property="og:description" content="gorus is a fast local memory server for AI agents. One static Go binary, MCP and CLI, hybrid BM25 + vector search. No Python, database or GPU.">
 <meta property="og:url" content="https://chadixearth.github.io/gorus/">
 <meta property="og:locale" content="en_US">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="gorus: long-term memory for AI coding agents. One Go binary, MCP server and CLI.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://chadixearth.github.io/gorus/og.png">
 <meta name="twitter:title" content="gorus: fast local memory for AI agents (MCP, Go)">
 <meta name="twitter:description" content="gorus is a fast local memory server for AI agents. One static Go binary, MCP and CLI, hybrid BM25 + vector search. No Python, database or GPU.">
 <script type="application/ld+json">
@@ -368,9 +373,9 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
           <caption><strong>Retrieval quality.</strong> <code>gorus eval -emb hash,model:potion-base-8M -ablate -v</code>: 150 labelled queries over 240 memories written with near-duplicate distractors in each topic (keyword, paraphrase, identifier, typo, question, multi-answer and no-answer queries). Default settings, top 10.</caption>
           <thead><tr><th scope="col">Embedder</th><th scope="col" class="n">R@1</th><th scope="col" class="n">R@5</th><th scope="col" class="n">MRR@10</th><th scope="col" class="n">Paraphrase R@5</th><th scope="col" class="n">Tokens / query (top 5)</th></tr></thead>
           <tbody>
-            <tr><th scope="row">hash-512 (built in)</th><td class="n">74.3%</td><td class="n">79.0%</td><td class="n">0.766</td><td class="n">17.1%</td><td class="n">284</td></tr>
-            <tr class="hl"><th scope="row">potion-base-8M</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td><td class="n">285</td></tr>
-            <tr><th scope="row">potion-retrieval-32M</th><td class="n">77.1%</td><td class="n">83.7%</td><td class="n">0.804</td><td class="n">37.1%</td><td class="n">286</td></tr>
+            <tr><th scope="row">hash-512 (built in)</th><td class="n">74.3%</td><td class="n">79.0%</td><td class="n">0.766</td><td class="n">17.1%</td><td class="n">285</td></tr>
+            <tr class="hl"><th scope="row">potion-base-8M</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td><td class="n">284</td></tr>
+            <tr><th scope="row">potion-retrieval-32M</th><td class="n">77.1%</td><td class="n">83.7%</td><td class="n">0.804</td><td class="n">37.1%</td><td class="n">285</td></tr>
           </tbody>
         </table>
       </div>
