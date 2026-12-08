@@ -79,7 +79,7 @@ Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret
 (1 hits, load 518µs, search 210µs)
 ```
 
-The number after the date is the fused relevance score (the best hit is scaled to 1.00).
+The number after the date is the fused relevance score, from 0 to 1. It is relative to the best keyword and vector matches in the store, so read it as a ranking, not as a probability.
 
 ## 3. Concepts
 
@@ -156,7 +156,7 @@ The embedder turns text into vectors for meaning-based matching. Keyword matchin
 
 | Embedder | Setup | Strengths | Measured (eval MRR@10 / paraphrase R@5) |
 |---|---|---|---|
-| `hash` (default) | none | instant, offline, typo and identifier tolerant | 0.769 / 17% |
+| `hash` (default) | none | instant, offline, typo and identifier tolerant | 0.766 / 17% |
 | `model:potion-base-8M` | `gorus model pull minishlab/potion-base-8M` | understands synonyms and rewording; 7.6 MiB; still microseconds per memory | **0.800 / 37%** |
 | `http` | an OpenAI-compatible embeddings server | large neural models (Ollama, LM Studio, OpenAI) | not measured here |
 
@@ -164,11 +164,10 @@ The embedder turns text into vectors for meaning-based matching. Keyword matchin
 
 ```bash
 gorus model pull minishlab/potion-base-8M   # downloads ~30 MB from Hugging Face, stores 7.6 MiB, makes it active
-gorus reembed                               # recompute vectors for memories already stored
 gorus model list                            # shows the active embedder and installed models
 ```
 
-Switch at any time with `gorus model use hash`, `gorus model use model:potion-base-8M` or `gorus model use http`, then run `gorus reembed`. Pass `-use=false` to `model pull` to download without switching. Only uncased BERT-WordPiece Model2Vec models are supported; the `minishlab/potion-*` family is. `potion-retrieval-32M` also works, but it scored lower on this eval.
+Switch at any time with `gorus model use hash`, `gorus model use model:potion-base-8M` or `gorus model use http`. The built-in and model embedders compute their vectors when the store loads, so memories already stored need nothing; only an HTTP embedder needs `gorus reembed` after you switch to it. Pass `-use=false` to `model pull` to download without switching. Only uncased BERT-WordPiece Model2Vec models are supported; the `minishlab/potion-*` family is. `potion-retrieval-32M` also works; it scores about the same on this eval (MRR@10 0.804, R@5 83.7%) at four times the size.
 
 **HTTP embedder (Ollama example):**
 
@@ -189,17 +188,17 @@ Flags can come before or after the positional arguments. Ids accept any unique p
 
 | Command | What it does | Flags |
 |---|---|---|
-| `add <text>` / `add -` | Store a memory (`-` reads stdin). Prints the id. | `-kind` `-tags a,b` `-imp 1-5` `-ns` `-id <update this>` `-src` `-no-dedup` |
+| `add <text>` / `add -` | Store a memory (`-` reads stdin). Prints the id. With `-id` it updates that memory: the text is replaced, flags you leave out keep their value, and an id that matches nothing is an error. | `-kind` `-tags a,b` `-imp 1-5` `-ns` `-id <update this>` `-src` `-no-dedup` |
 | `search <query>` | Hybrid search. | `-k 5` `-ns` `-kind a,b` `-tags a,b` (required) `-budget 800` tokens (0 = unlimited) `-max 700` chars per memory (0 = full) `-expand 2` `-json` |
 | `get <id>` | Full text and metadata of one memory. | |
-| `related <id>` | Memories sharing entities or similar text. | `-k 5` |
+| `related <id>` | Memories sharing entities or similar text. | `-k 5` `-ns` |
 | `forget <id>...` | Delete memories. | |
 | `list` | Newest first. | `-n 20` `-ns` `-kind` |
 | `import <path>...` | Import `.md`, `.txt`, `.jsonl` files or folders. | `-ns` `-kind` `-chunk 1200` |
-| `export` | Print every memory as JSONL (backup or migration). | |
+| `export` | Write every memory as JSONL (backup or migration), to stdout or to a file. | `-o <file>` |
 | `stats` | Counts, index size, embedder, load time and source (log or snapshot). | |
 | `compact` | Rewrite the log without superseded or deleted lines. | |
-| `reembed` | Recompute vectors after switching embedders. | |
+| `reembed` | Compute vectors for memories that have none: needed after switching to an HTTP embedder. | |
 | `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`) |
 | `model pull <repo>` | Download and convert a Model2Vec model. | `-use=true` |
 | `model use <spec>` | Set the active embedder: `hash`, `model:<name or path>`, `http`. | |
@@ -222,9 +221,9 @@ gorus list -n 50 -ns payments
 | Tool | Arguments | Returns |
 |---|---|---|
 | `memory_search` | `query` (required), `k` (5), `kind`, `tags[]`, `ns`, `budget` (800), `expand` (2) | Compact text, one block per memory: `[id] kind #tags · date · score`, then the text |
-| `memory_store` | `text` (required), `kind`, `tags[]`, `importance`, `ns`, `id` (to update), `source` | The stored id, and whether it was merged into an existing memory |
+| `memory_store` | `text` (required), `kind`, `tags[]`, `importance`, `ns`, `id` (to update: fields left out are kept, an unknown id is an error), `source` | The stored id, and whether it was merged into an existing memory |
 | `memory_forget` | `id[]` (required) | What was deleted |
-| `memory_related` | `id` (required), `k` (5) | Linked memories and the reason for each link |
+| `memory_related` | `id` (required), `k` (5), `ns` | Linked memories and the reason for each link |
 | `memory_get` | `id` (required) | Full text and metadata |
 | `memory_stats` | — | Counts per namespace and kind, index size, embedder |
 
@@ -252,8 +251,8 @@ gorus import old-export.jsonl
 
 - `.md`: frontmatter is honoured (`name`, `description`, `type` becomes the kind), and long files are split at headings into chunks of up to `-chunk` characters. `MEMORY.md` index files are skipped.
 - `.txt`: chunked by paragraph.
-- `.jsonl`: one memory per line, in the same format `gorus export` writes.
-- Dotfiles, `node_modules` and `vendor` are skipped. Re-importing is safe: duplicates are merged.
+- `.jsonl`: one memory per line. A file from `gorus export` (or a copy of `memories.jsonl`) comes back as it was, with ids, dates, importance and source; a memory already in the store is replaced only by a newer version of itself. Files from other tools are read by field name: `text` / `content` / `memory` / `fact`, `tags`, `kind` / `type`, `ns`, `importance`. A line that is not JSON stops the import and is reported with its number.
+- Dotfiles, `node_modules` and `vendor` are skipped. Re-importing is safe: exact duplicates are skipped.
 
 ## 10. Storage, backup and maintenance
 
@@ -264,10 +263,11 @@ Everything lives in `GORUS_HOME` (default `~/.gorus`):
 | `memories.jsonl` | The source of truth: an append-only log, one JSON record per line. Readable, greppable, diffable. |
 | `index.snap` | A cache of the built index for fast startup. Safe to delete; it is rebuilt automatically. |
 | `store.lock` | The cross-process write lock. |
+| `unreadable-lines.txt` | Log lines gorus could not read (a hand edit gone wrong, a line cut short by a crash). Compaction moves them here instead of dropping them. To recover one, fix it, save it in a `.jsonl` file and `gorus import` that; otherwise delete the file. |
 | `embedder` | The embedder chosen with `gorus model use`. |
 | `models/*.gmodel` | Downloaded static models. |
 
-- **Backup:** copy `memories.jsonl`, or run `gorus export > backup.jsonl`. Restore with `gorus import backup.jsonl` into an empty `GORUS_HOME`.
+- **Backup:** copy `memories.jsonl`, or run `gorus export -o backup.jsonl`. Restore with `gorus import backup.jsonl` into an empty `GORUS_HOME`; ids and dates are kept. Prefer `-o` to `> backup.jsonl`: Windows PowerShell 5.1 writes a redirect as UTF-16 (gorus can still import it).
 - **Compaction:** updates and deletes append lines. `gorus compact` rewrites the log, and it runs on its own once dead lines outnumber live ones by about 2 to 1 (plus 2,000).
 - **Snapshot:** written when a load had to replay 1,000+ lines over 1,000+ memories, and after compaction. It is used only if the log still begins with the exact bytes it was built from (CRC-32C check); otherwise it is ignored and the log is replayed.
 - **Moving stores:** point `GORUS_HOME` anywhere, for example one folder per client project.
@@ -310,7 +310,7 @@ The metrics:
 | `GORUS_EMBED_MODEL` | `nomic-embed-text` | Model name sent to that endpoint |
 | `GORUS_EMBED_KEY` | empty | Bearer key for that endpoint |
 
-After changing the embedder or `GORUS_DIM`, run `gorus reembed`.
+After switching to an HTTP embedder, run `gorus reembed`. The built-in and model embedders (and a new `GORUS_DIM`) need nothing: their vectors are computed when the store loads.
 
 ## 13. Troubleshooting
 
@@ -318,9 +318,10 @@ After changing the embedder or `GORUS_DIM`, run `gorus reembed`.
 |---|---|
 | `no memories matched` for a reworded question | The hashing embedder only matches shared words and character n-grams. Install the static model (section 5), add keywords to the query, or name the entity. |
 | `loading model "...": ... (try: gorus model pull ...)` | The active embedder names a model that isn't installed: run the suggested `model pull`, or `gorus model use hash`. |
-| Results look stale after switching embedders | Run `gorus reembed`. |
-| An agent doesn't see `gorus` tools | Run `/mcp` in Claude Code; check the binary path in `claude mcp add`; run `gorus mcp` by hand. It should print `gorus 0.1.0 mcp: <home> ...` on stderr and wait for input. |
-| Every search returns something, even nonsense | By design: the top hit always scores 1.00 after fusion. Judge by content, use `-json` to see `sim` (vector cosine) and `cov` (share of the query's rare words found), or filter with `-kind`/`-tags`. |
+| `gorus stats` says memories are without vectors | You switched to an HTTP embedder: run `gorus reembed`. |
+| `gorus stats` warns about unreadable log lines | A line in `memories.jsonl` is not valid JSON (a hand edit, or a write cut short by a crash). The other memories are unaffected. `gorus compact` moves such lines to `unreadable-lines.txt`. |
+| An agent doesn't see `gorus` tools | Run `/mcp` in Claude Code; check the binary path in `claude mcp add`; run `gorus mcp` by hand. It should print `gorus <version> mcp: <home> ...` on stderr and wait for input. |
+| Every search returns something, even nonsense | By design: scores are relative to the best match in the store, so the top hit scores high even when nothing really fits. Judge by content, use `-json` to see `sim` (vector cosine) and `cov` (share of the query's rare words found), or filter with `-kind`/`-tags`. |
 | The log keeps growing | `gorus compact`. |
 | Startup got slower | `gorus stats` shows `load ... from log` or `from snapshot`. A snapshot is written after large replays and after `compact`. |
 | `id prefix ... is ambiguous` | Use more characters of the id. |

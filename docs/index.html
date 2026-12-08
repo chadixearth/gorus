@@ -107,7 +107,7 @@
      "name": "How do I import my existing Claude memory files?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Run gorus import ~/.claude/projects/<project>/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because duplicates are merged. Plain text files and JSONL exports from gorus export also import."
+      "text": "Run gorus import ~/.claude/projects/<project>/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because exact duplicates are skipped. Plain text files and JSONL exports from gorus export also import."
      }
     },
     {
@@ -123,7 +123,7 @@
      "name": "How accurate is gorus retrieval?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 75.0%, 79.0% and 0.769. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%."
+      "text": "On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 74.3%, 79.0% and 0.766. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%."
      }
     },
     {
@@ -331,7 +331,7 @@ gorus search "jwt signing" -k 5 -budget 400
 claude mcp add gorus --scope user -- gorus mcp</code></pre>
         </div>
       </div>
-      <p class="note">Optional, recommended for paraphrase matching: <code>gorus model pull minishlab/potion-base-8M</code> downloads about 30 MB, stores a 7.6 MiB int8 file and makes it the active embedder; then run <code>gorus reembed</code>. Other MCP clients use the server command <code>gorus mcp</code>. Full setup is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
+      <p class="note">Optional, recommended for paraphrase matching: <code>gorus model pull minishlab/potion-base-8M</code> downloads about 30 MB, stores a 7.6 MiB int8 file and makes it the active embedder; memories already stored need nothing else. Other MCP clients use the server command <code>gorus mcp</code>. Full setup is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
     </div>
   </section>
 
@@ -340,7 +340,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       <h2 id="h-why">Why gorus</h2>
       <p class="sub">gorus is a small, always-on memory an agent reads and writes every session. Each feature below stands on its own.</p>
       <div class="feat">
-        <article><h3>Hybrid BM25 + vector search</h3><p>Keyword (BM25) and vector scores are each scaled to their best hit and mixed 50/50, then nudged by recency and importance. Relative-score fusion beat RRF on gorus’s own eval (MRR@10 0.800 against 0.788).</p></article>
+        <article><h3>Hybrid BM25 + vector search</h3><p>Keyword (BM25) and vector scores are each scaled to their best hit and mixed 50/50, then nudged by recency and importance. Relative-score fusion beat RRF on gorus’s own eval (MRR@10 0.800 against 0.786).</p></article>
         <article><h3>Entity graph, no LLM</h3><p>Identifiers, paths, acronyms, names and tags are pulled out of every memory with plain rules. Search appends linked memories, for example “linked by billinggateway”.</p></article>
         <article><h3>Token-budgeted output</h3><p>Results are compact and capped by a token budget (800 by default). Long memories are clipped to the sentences that contain your query words, so a recall costs a few hundred tokens, not a file dump.</p></article>
         <article><h3>Dedup on write</h3><p>An identical or near-identical memory in the same namespace updates the existing one instead of adding another. The newest wording wins and tags are merged.</p></article>
@@ -368,9 +368,9 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
           <caption><strong>Retrieval quality.</strong> <code>gorus eval -emb hash,model:potion-base-8M -ablate -v</code>: 150 labelled queries over 240 memories written with near-duplicate distractors in each topic (keyword, paraphrase, identifier, typo, question, multi-answer and no-answer queries). Default settings, top 10.</caption>
           <thead><tr><th scope="col">Embedder</th><th scope="col" class="n">R@1</th><th scope="col" class="n">R@5</th><th scope="col" class="n">MRR@10</th><th scope="col" class="n">Paraphrase R@5</th><th scope="col" class="n">Tokens / query (top 5)</th></tr></thead>
           <tbody>
-            <tr><th scope="row">hash-512 (built in)</th><td class="n">75.0%</td><td class="n">79.0%</td><td class="n">0.769</td><td class="n">17.1%</td><td class="n">285</td></tr>
-            <tr class="hl"><th scope="row">potion-base-8M</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td><td class="n">286</td></tr>
-            <tr><th scope="row">potion-retrieval-32M</th><td class="n">76.4%</td><td class="n">81.5%</td><td class="n">0.794</td><td class="n">28.6%</td><td class="n">282</td></tr>
+            <tr><th scope="row">hash-512 (built in)</th><td class="n">74.3%</td><td class="n">79.0%</td><td class="n">0.766</td><td class="n">17.1%</td><td class="n">284</td></tr>
+            <tr class="hl"><th scope="row">potion-base-8M</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td><td class="n">285</td></tr>
+            <tr><th scope="row">potion-retrieval-32M</th><td class="n">77.1%</td><td class="n">83.7%</td><td class="n">0.804</td><td class="n">37.1%</td><td class="n">286</td></tr>
           </tbody>
         </table>
       </div>
@@ -443,7 +443,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       </details>
       <details class="qa">
         <summary><h3>How do I import my existing Claude memory files?</h3></summary>
-        <p>Run gorus import ~/.claude/projects/&lt;project&gt;/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because duplicates are merged. Plain text files and JSONL exports from gorus export also import.</p>
+        <p>Run gorus import ~/.claude/projects/&lt;project&gt;/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because exact duplicates are skipped. Plain text files and JSONL exports from gorus export also import.</p>
       </details>
       <details class="qa">
         <summary><h3>Does gorus work with Cursor, Codex or Gemini CLI?</h3></summary>
@@ -451,7 +451,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       </details>
       <details class="qa">
         <summary><h3>How accurate is gorus retrieval?</h3></summary>
-        <p>On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 75.0%, 79.0% and 0.769. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%.</p>
+        <p>On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 74.3%, 79.0% and 0.766. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%.</p>
       </details>
       <details class="qa">
         <summary><h3>How fast is gorus and how many memories can it hold?</h3></summary>

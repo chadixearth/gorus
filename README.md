@@ -95,13 +95,18 @@ To scope a project, add `-ns <project>`. A namespaced server searches its own na
 
 ```
 gorus model pull minishlab/potion-base-8M   # 30 MB download, stored as a 7.6 MiB int8 file; becomes the active embedder
-gorus reembed                               # re-vectorize existing memories
 gorus model use hash                        # switch back
+```
+
+Existing memories need nothing after a switch: the built-in and model embedders compute their vectors when the store loads.
+
+```
+gorus eval -emb hash,model:potion-base-8M   # compare them on the bundled eval
 ```
 
 Model2Vec models are a token lookup table distilled from a sentence transformer, so inference is tokenize + average: no GPU, no ONNX runtime, no Python. The Go port matches the official `model2vec` package to cosine 0.9999 on every test string (`TestStaticMatchesReference`). Only uncased BERT-WordPiece models are accepted (the potion family is).
 
-An HTTP embedder still works: set `GORUS_EMBED_URL` (and `GORUS_EMBED_MODEL`, `GORUS_EMBED_KEY`). Its vectors are stored in the log so a reload makes no network calls. `GORUS_EMBEDDER` overrides the saved choice (`hash`, `http`, `model:<name or path>`).
+An HTTP embedder still works: set `GORUS_EMBED_URL` (and `GORUS_EMBED_MODEL`, `GORUS_EMBED_KEY`), then run `gorus reembed` once for the memories already stored. Its vectors are kept in the log so a reload makes no network calls. `GORUS_EMBEDDER` overrides the saved choice (`hash`, `http`, `model:<name or path>`).
 
 ## How it is fast
 
@@ -117,13 +122,13 @@ An HTTP embedder still works: set `GORUS_EMBED_URL` (and `GORUS_EMBED_MODEL`, `G
 
 | embedder | R@1 | R@5 | MRR@10 | paraphrase R@5 | tokens / query (top 5) |
 |---|---|---|---|---|---|
-| hash-512 (built in) | 75.0% | 79.0% | 0.769 | 17.1% | 285 |
-| potion-base-8M | 76.4% | 84.3% | 0.800 | 37.1% | 286 |
-| potion-retrieval-32M | 76.4% | 81.5% | 0.794 | 28.6% | 282 |
+| hash-512 (built in) | 74.3% | 79.0% | 0.766 | 17.1% | 284 |
+| potion-base-8M | 76.4% | 84.3% | 0.800 | 37.1% | 285 |
+| potion-retrieval-32M | 77.1% | 83.7% | 0.804 | 37.1% | 286 |
 
-With potion-base-8M, identifier, keyword and multi-answer queries are at 100% R@5, typos at 100% and questions at 100%. Paraphrases with no shared words stay the weak spot for a static model.
+With potion-base-8M, identifier, keyword and multi-answer queries are at 100% R@5, typos at 100% and questions at 100%. Paraphrases with no shared words stay the weak spot for a static model. potion-retrieval-32M scores about the same at four times the size (31.7 MiB), which is why the 8M model is the one recommended.
 
-Tried and dropped because they lost on this eval: hash+semantic hybrid vectors (MRR 0.794), BM25 weight scaled by query coverage (MRR 0.784 to 0.795), and a relevance gate for unanswerable queries. The gate emptied 6 of 10 no-answer queries but cost 6 points of R@5, so it is not on by default. RRF fusion lost to relative score fusion (0.788 against 0.800). Query IDF, tag weight 2 and BM25 weight 0.5 stayed because they did not lose.
+Tried and dropped because they lost on this eval: hash+semantic hybrid vectors (MRR 0.794), BM25 weight scaled by query coverage (MRR 0.784 to 0.795), and a relevance gate for unanswerable queries. The gate emptied 6 of 10 no-answer queries but cost 6 points of R@5, so it is not on by default. RRF fusion lost to relative score fusion (0.786 against 0.800). Query IDF, tag weight 2 and BM25 weight 0.5 stayed: with potion-base-8M no alternative beats them on both R@5 and MRR. With the built-in hashing embedder a higher BM25 weight scores slightly better (0.7: MRR 0.781; BM25 alone: 0.782), so its vectors add little beyond keywords on this set.
 
 ## Benchmarks
 
@@ -154,10 +159,10 @@ Mem0 uses an LLM to extract and update memories and stores them in a vector data
 Yes. All processes use the same log file, guarded by an OS file lock. A memory written by the CLI or by another agent shows up in a running MCP server without a restart. Namespaces (`-ns <project>`) keep projects apart while still sharing global memories.
 
 ### Where are memories stored, and can I read them?
-In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export` writes the live memories, and `gorus compact` removes superseded lines.
+In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export -o backup.jsonl` writes the live memories and `gorus import backup.jsonl` restores them with their ids and dates; `gorus compact` removes superseded lines.
 
 ### Can I import my existing Claude Code memory files?
-Yes. `gorus import ~/.claude/projects/<project>/memory -ns <project>` reads Markdown memory files (frontmatter aware), plain text and JSONL. Near-duplicates are merged on import, so running it twice is safe.
+Yes. `gorus import ~/.claude/projects/<project>/memory -ns <project>` reads Markdown memory files (frontmatter aware), plain text and JSONL. Exact duplicates are skipped on import, so running it twice is safe.
 
 ### How fast is it, and how many memories can it hold?
 On a Ryzen 5 7535HS laptop, a full hybrid search over 100,000 memories has a p95 latency of 9.4 ms, and a single write with dedup takes 3.5 ms. A 100,000-memory store loads from its index snapshot in 354 ms. See [Benchmarks](#benchmarks).
