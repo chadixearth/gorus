@@ -158,6 +158,22 @@ func TestTwoStageMatchesExact(t *testing.T) {
 	}
 }
 
+func TestStemPluralsMeetSingulars(t *testing.T) {
+	for _, p := range [][2]string{{"embeddings", "embedding"}, {"locks", "locking"}, {"queries", "query"}, {"caches", "cache"}} {
+		if a, b := stem(p[0]), stem(p[1]); a != b {
+			t.Errorf("stem(%q)=%q, stem(%q)=%q", p[0], a, p[1], b)
+		}
+	}
+}
+
+func TestYAMLScalar(t *testing.T) {
+	for in, want := range map[string]string{`"a \"b\" c"`: `a "b" c`, `'it''s'`: `it's`, `plain: text`: `plain: text`} {
+		if got := yamlScalar(in); got != want {
+			t.Errorf("yamlScalar(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestFocusKeepsMatchingSentence(t *testing.T) {
 	text := strings.Repeat("Unrelated preamble about the team offsite and lunch options. ", 10) +
 		"The ledger writer uses SERIALIZABLE isolation to stop double spends. " +

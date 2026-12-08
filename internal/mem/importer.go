@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -76,7 +77,7 @@ func splitFrontmatter(s string) (map[string]string, string) {
 	for _, line := range strings.Split(rest[:end], "\n") {
 		k, v, ok := strings.Cut(strings.TrimSpace(line), ":")
 		if ok && strings.TrimSpace(v) != "" {
-			fm[strings.ToLower(strings.TrimSpace(k))] = strings.Trim(strings.TrimSpace(v), `"'`)
+			fm[strings.ToLower(strings.TrimSpace(k))] = yamlScalar(strings.TrimSpace(v))
 		}
 	}
 	body := rest[end+4:]
@@ -225,4 +226,19 @@ func loadJSONL(p string) ([]Memory, error) {
 		}
 	}
 	return out, sc.Err()
+}
+
+// yamlScalar decodes a frontmatter value: "double quoted" with escapes,
+// 'single quoted' with ” for a quote, or plain.
+func yamlScalar(v string) string {
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		if u, err := strconv.Unquote(v); err == nil {
+			return u
+		}
+		return v[1 : len(v)-1]
+	}
+	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+		return strings.ReplaceAll(v[1:len(v)-1], "''", "'")
+	}
+	return v
 }

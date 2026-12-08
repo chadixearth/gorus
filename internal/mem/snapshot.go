@@ -24,7 +24,7 @@ const (
 	snapName     = "index.snap"
 	snapMagic    = "GORUSIX1"
 	snapTrailer  = "END!"
-	indexVersion = 2 // bump when tokenization or index layout changes
+	indexVersion = 3 // bump when tokenization or index layout changes
 )
 
 func (s *Store) snapSig() string {
