@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long-Term Memory for Claude Code (vs MEMORY.md) — gorus</title>
+<meta name="description" content="Give Claude Code local long-term memory in one Go binary. Compare gorus vs MEMORY.md, import existing Claude memories, and cut recall to ~285 tokens.">
+<link rel="canonical" href="https://chadixearth.github.io/gorus/claude-code-memory/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta name="author" content="Richard Legaspi">
+<meta name="theme-color" content="#0a6a7e">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="icon" href="../logo.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="gorus">
+<meta property="og:title" content="Long-Term Memory for Claude Code (vs MEMORY.md) — gorus">
+<meta property="og:description" content="Give Claude Code local hybrid BM25 + semantic + entity-graph memory in one zero-dependency Go binary. Import existing Claude memory files in one command.">
+<meta property="og:url" content="https://chadixearth.github.io/gorus/claude-code-memory/">
+<meta property="og:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta name="twitter:title" content="Long-Term Memory for Claude Code (vs MEMORY.md) — gorus">
+<meta name="twitter:description" content="Fast local MCP memory server for Claude Code: ~285 tokens per recall, 1 ms writes, no Python or API key.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "gorus", "item": "https://chadixearth.github.io/gorus/"},
+    {"@type": "ListItem", "position": 2, "name": "Claude Code memory", "item": "https://chadixearth.github.io/gorus/claude-code-memory/"}
+   ]
+  },
+  {
+   "@type": "TechArticle",
+   "headline": "Long-Term Memory for Claude Code: gorus vs MEMORY.md",
+   "description": "How to add fast local hybrid search and entity-graph memory to Claude Code via MCP, migrate existing Claude memory markdown files, and keep recall under a token budget.",
+   "datePublished": "2026-12-08",
+   "dateModified": "2026-12-08",
+   "author": {"@type": "Person", "name": "Richard Legaspi", "url": "https://github.com/chadixearth"},
+   "mainEntityOfPage": "https://chadixearth.github.io/gorus/claude-code-memory/"
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Why use gorus instead of Claude Code's built-in MEMORY.md files?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Built-in MEMORY.md files work well for a dozen short notes, but as projects grow they either bloat the context window or require manual pruning. gorus searches across hundreds or thousands of memories in about a millisecond using BM25 keywords, pure-Go Model2Vec vectors, and a rule-based entity graph, returning only the relevant ~285 tokens and sharing the same store across Claude Code, Cursor, Codex and the CLI."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I import my existing Claude Code memory files into gorus?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Run gorus import ~/.claude/projects/<project>/memory -ns my-project. gorus reads Claude Code YAML frontmatter (name, description, type), chunks long markdown files by heading, skips MEMORY.md index files, and skips exact duplicates on re-import."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I isolate memories per project in Claude Code?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Pass -ns <project> when registering the MCP server (claude mcp add gorus -- gorus mcp -ns my-project). The server writes new memories to that namespace and searches both that namespace and global memories."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+:root{--bg:#fbfbf8;--ink:#12171e;--mute:#4b5563;--line:#dde1e6;--panel:#ffffff;--soft:#f1f3f0;--acc:#0a6a7e;--acc-ink:#ffffff;--code-bg:#0e151d;--code-ink:#dbe6ee;--code-mute:#8aa0b2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1117;--ink:#e8eef3;--mute:#a3b0bd;--line:#232d38;--panel:#111922;--soft:#141d27;--acc:#5fd0e6;--acc-ink:#06242b;--code-bg:#070b10}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.68 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-underline-offset:3px}code,pre{font-family:var(--mono)}
+p code,li code,td code{font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+.wrap{max-width:920px;margin:0 auto;padding:0 22px}
+header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+header.top .wrap{display:flex;align-items:center;gap:16px;height:56px}
+.brand{display:inline-flex;align-items:center;gap:9px;font:700 1.05rem var(--mono);color:var(--ink);text-decoration:none}
+.brand b{color:var(--acc)}.brand img{border-radius:7px}
+nav.main{margin-left:auto;display:flex;gap:4px;align-items:center;overflow-x:auto}
+nav.main a{color:var(--mute);text-decoration:none;font-size:.88rem;padding:.4rem .6rem;border-radius:6px;white-space:nowrap}
+nav.main a:hover,nav.main a[aria-current="page"]{color:var(--ink);background:var(--soft)}
+nav.main a.gh{border:1px solid var(--line);color:var(--ink);font-weight:600}
+main{padding:48px 0 64px}
+.crumb{font:.82rem var(--mono);color:var(--mute);margin:0 0 14px}
+h1{font-size:clamp(1.9rem,4.4vw,2.85rem);line-height:1.12;letter-spacing:-.03em;margin:0 0 16px;font-weight:750}
+.lead{font-size:1.1rem;color:var(--mute);max-width:68ch;margin:0 0 28px}
+h2{font-size:1.45rem;letter-spacing:-.02em;margin:42px 0 12px}
+.codeblock{background:var(--code-bg);border-radius:10px;border:1px solid #1f2b37;margin:16px 0}
+.codeblock .lbl{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 8px 14px;border-bottom:1px solid #1f2b37;color:var(--code-mute);font:.75rem var(--mono)}
+.codeblock pre{margin:0;padding:14px 16px;overflow-x:auto;color:var(--code-ink);font-size:.84rem;line-height:1.7}
+.copy{font:600 .75rem var(--sans);color:var(--code-ink);background:#1a2531;border:1px solid #2b3a49;border-radius:6px;padding:.3rem .7rem;cursor:pointer}
+.copy.ok{color:#7fdbca;border-color:#2f6f63}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:11px 13px;border-top:1px solid var(--line);vertical-align:top}
+thead th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--soft);border-top:0}
+tr.hl>*{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
+.btn{display:inline-flex;align-items:center;padding:.7rem 1.1rem;border-radius:8px;font-weight:650;font-size:.94rem;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+footer{border-top:1px solid var(--line);padding:32px 0;background:var(--soft);font-size:.9rem;color:var(--mute)}
+footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
+@media (max-width:720px){nav.main a:not(.gh){display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../logo.svg" alt="" width="28" height="28"><span>go<b>rus</b></span></a>
+    <nav class="main" aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="./" aria-current="page">Claude Code</a>
+      <a href="../vs-mem0/">vs Mem0</a>
+      <a href="../architecture/">Architecture</a>
+      <a class="gh" href="https://github.com/chadixearth/gorus">Star on GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="crumb"><a href="../">gorus</a> / claude-code-memory</p>
+  <h1>Long-Term Memory for Claude Code: gorus vs <code>MEMORY.md</code></h1>
+  <p class="lead">Claude Code’s built-in markdown memory files work great for 10 notes. Once you accumulate hundreds of architectural decisions, bug lessons and conventions across repositories, you want indexed, token-budgeted recall that works across every agent on your machine.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Capability</th><th>Built-in <code>MEMORY.md</code></th><th>gorus MCP server</th></tr></thead>
+      <tbody>
+        <tr class="hl"><th>Context window cost</th><td>Loads index + full linked files</td><td>~285 tokens per query (sentence-clipped &amp; budgeted)</td></tr>
+        <tr><th>Retrieval method</th><td>Linear read / filename scan</td><td>Hybrid BM25 + pure-Go Model2Vec vectors + entity graph</td></tr>
+        <tr><th>Code identifiers &amp; typos</th><td>Exact string grep only</td><td>Splits <code>camelCase</code>/<code>snake_case</code>, stems plurals, tolerates typos</td></tr>
+        <tr><th>Related context discovery</th><td>Manual links</td><td>Automatic rule-based entity graph (<code>linked by #auth</code>)</td></tr>
+        <tr><th>Duplicate management</th><td>Manual cleanup</td><td>Automatic dedup on write (merges tags, keeps latest wording)</td></tr>
+        <tr><th>Shared across tools</th><td>Claude Code only</td><td>Claude Code, Cursor, Codex, Gemini CLI &amp; shell CLI simultaneously</td></tr>
+        <tr><th>Storage &amp; privacy</th><td>Local markdown files</td><td>One local plain-text <code>~/.gorus/memories.jsonl</code>, 100% offline</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>1. Install and wire Claude Code in 60 seconds</h2>
+  <p>No Go toolchain, Python, Node.js, GPU or API key required. Every release archive is SHA-256 verified against <code>checksums.txt</code>.</p>
+
+  <div class="codeblock">
+    <div class="lbl"><span>macOS / Linux</span><button class="copy" type="button" data-target="c1">Copy</button></div>
+    <pre><code id="c1">curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh
+gorus model pull minishlab/potion-base-8M
+claude mcp add gorus --scope user -- gorus mcp</code></pre>
+  </div>
+
+  <div class="codeblock">
+    <div class="lbl"><span>Windows (PowerShell)</span><button class="copy" type="button" data-target="c2">Copy</button></div>
+    <pre><code id="c2">irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex
+gorus model pull minishlab/potion-base-8M
+claude mcp add gorus --scope user -- gorus mcp</code></pre>
+  </div>
+
+  <p>Restart Claude Code and run <code>/mcp</code>. You will see six tools: <code>memory_search</code>, <code>memory_store</code>, <code>memory_forget</code>, <code>memory_related</code>, <code>memory_get</code>, and <code>memory_stats</code>. To scope a single repo while still reading global memories, pass <code>-ns my-project</code> at the end of the command.</p>
+
+  <h2>2. Import your existing Claude Code memory files</h2>
+  <p>You do not have to start from scratch. <code>gorus import</code> natively parses Claude Code markdown frontmatter (<code>name</code>, <code>description</code>, <code>type</code>), splits long files on headings while keeping code blocks intact, skips <code>MEMORY.md</code> index files, and skips exact duplicates if you run it again.</p>
+
+  <div class="codeblock">
+    <div class="lbl"><span>Migrate existing Claude project memories</span><button class="copy" type="button" data-target="c3">Copy</button></div>
+    <pre><code id="c3">gorus import ~/.claude/projects/&lt;project&gt;/memory -ns my-project
+gorus stats</code></pre>
+  </div>
+
+  <h2>3. Make the habit explicit in <code>CLAUDE.md</code></h2>
+  <p>gorus sends usage instructions during MCP initialization, and adding three short lines to your user or project <code>CLAUDE.md</code> makes recall consistent across sessions:</p>
+
+  <div class="codeblock">
+    <div class="lbl"><span>CLAUDE.md snippet</span><button class="copy" type="button" data-target="c4">Copy</button></div>
+    <pre><code id="c4">## Memory
+- Before non-trivial work: `memory_search` with 2-5 keywords; use what it returns.
+- After finishing: `memory_store` ONE dense line (kind: decision | lesson | pattern | fact | event) that keeps the why and names the commit/PR.
+- Never store credentials.</code></pre>
+  </div>
+
+  <h2>Why it stays fast even after years of sessions</h2>
+  <p>On a laptop CPU, a single write with deduplication takes <strong>1.2 ms at 10,000 memories</strong> (3.5 ms at 100,000), and full hybrid search with entity-graph expansion has a <strong>9.4 ms p95 at 100,000 memories</strong>. Because writes use an OS file lock and readers tail the append-only log, a memory added via CLI appears inside an already-running Claude Code MCP session immediately without a restart.</p>
+
+  <div class="cta">
+    <a class="btn pri" href="https://github.com/chadixearth/gorus">Star gorus on GitHub</a>
+    <a class="btn" href="../vs-mem0/">Compare vs Mem0 &amp; Zep</a>
+    <a class="btn" href="../architecture/">Read the pure-Go architecture</a>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <div><strong>gorus</strong> &mdash; MIT licensed, zero-dependency Go binary by Richard Legaspi.</div>
+    <div class="links">
+      <a href="../">Home</a>
+      <a href="../vs-mem0/">vs Mem0</a>
+      <a href="../architecture/">Architecture</a>
+      <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Full Guide</a>
+      <a href="https://github.com/chadixearth/gorus">GitHub</a>
+    </div>
+  </div>
+</footer>
+<script>
+document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){
+var t=document.getElementById(b.dataset.target).textContent.trim();
+navigator.clipboard&&navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';b.classList.add('ok');setTimeout(function(){b.textContent='Copy';b.classList.remove('ok')},1500)});
+})});
+</script>
+</body>
+</html>

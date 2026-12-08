@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gorus Architecture: 100k Memories in 9.4 ms (Pure Go)</title>
+<meta name="description" content="Inside gorus: zero-dependency Go hybrid search, 4-bit-plane popcount prefilter + int8 rerank, pure-Go Model2Vec (0.9999 match), and CRC-32C snapshots.">
+<link rel="canonical" href="https://chadixearth.github.io/gorus/architecture/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta name="author" content="Richard Legaspi">
+<meta name="theme-color" content="#0a6a7e">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="icon" href="../logo.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="gorus">
+<meta property="og:title" content="How gorus Searches 100k Memories in 9.4 ms in Pure Go (Zero Dependencies)">
+<meta property="og:description" content="4-bit-plane popcount prefilter, pure-Go Model2Vec (0.9999 cosine match), CRC-32C snapshots, and the retrieval ablations that failed.">
+<meta property="og:url" content="https://chadixearth.github.io/gorus/architecture/">
+<meta property="og:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta name="twitter:title" content="How gorus Searches 100k Memories in 9.4 ms in Pure Go">
+<meta name="twitter:description" content="Zero-dependency Go hybrid search: BM25, asymmetric popcount prefilter + int8 rerank, pure-Go Model2Vec, and honest eval ablations.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "gorus", "item": "https://chadixearth.github.io/gorus/"},
+    {"@type": "ListItem", "position": 2, "name": "Architecture", "item": "https://chadixearth.github.io/gorus/architecture/"}
+   ]
+  },
+  {
+   "@type": "TechArticle",
+   "headline": "How gorus Searches 100k Memories in 9.4 ms in Pure Go (Zero Dependencies)",
+   "description": "Technical architecture of gorus: asymmetric 4-bit-plane popcount prefilter, int8 vector quantization, pure-Go Model2Vec WordPiece inference, CRC-32C snapshots, and retrieval eval ablations.",
+   "datePublished": "2026-12-08",
+   "dateModified": "2026-12-08",
+   "programmingLanguage": "Go",
+   "author": {"@type": "Person", "name": "Richard Legaspi", "url": "https://github.com/chadixearth"},
+   "mainEntityOfPage": "https://chadixearth.github.io/gorus/architecture/"
+  }
+ ]
+}
+</script>
+<style>
+:root{--bg:#fbfbf8;--ink:#12171e;--mute:#4b5563;--line:#dde1e6;--panel:#ffffff;--soft:#f1f3f0;--acc:#0a6a7e;--acc-ink:#ffffff;--code-bg:#0e151d;--code-ink:#dbe6ee;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1117;--ink:#e8eef3;--mute:#a3b0bd;--line:#232d38;--panel:#111922;--soft:#141d27;--acc:#5fd0e6;--acc-ink:#06242b;--code-bg:#070b10}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-underline-offset:3px}code,pre{font-family:var(--mono)}
+p code,li code,td code{font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+.wrap{max-width:880px;margin:0 auto;padding:0 22px}
+header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+header.top .wrap{display:flex;align-items:center;gap:16px;height:56px}
+.brand{display:inline-flex;align-items:center;gap:9px;font:700 1.05rem var(--mono);color:var(--ink);text-decoration:none}
+.brand b{color:var(--acc)}.brand img{border-radius:7px}
+nav.main{margin-left:auto;display:flex;gap:4px;align-items:center;overflow-x:auto}
+nav.main a{color:var(--mute);text-decoration:none;font-size:.88rem;padding:.4rem .6rem;border-radius:6px;white-space:nowrap}
+nav.main a:hover,nav.main a[aria-current="page"]{color:var(--ink);background:var(--soft)}
+nav.main a.gh{border:1px solid var(--line);color:var(--ink);font-weight:600}
+main{padding:48px 0 64px}
+.crumb{font:.82rem var(--mono);color:var(--mute);margin:0 0 14px}
+h1{font-size:clamp(1.85rem,4.3vw,2.75rem);line-height:1.12;letter-spacing:-.03em;margin:0 0 16px;font-weight:750}
+.lead{font-size:1.1rem;color:var(--mute);max-width:70ch;margin:0 0 28px}
+h2{font-size:1.42rem;letter-spacing:-.02em;margin:40px 0 12px}
+pre{background:var(--code-bg);color:var(--code-ink);border:1px solid #1f2b37;border-radius:10px;padding:16px 18px;overflow-x:auto;font-size:.83rem;line-height:1.68}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:11px 13px;border-top:1px solid var(--line);vertical-align:top}
+thead th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--soft);border-top:0}
+td.n,th.n{font-family:var(--mono);white-space:nowrap}
+tr.hl>*{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.callout{border-left:3px solid var(--acc);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:20px 0}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:32px 0 0}
+.btn{display:inline-flex;align-items:center;padding:.7rem 1.1rem;border-radius:8px;font-weight:650;font-size:.94rem;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+footer{border-top:1px solid var(--line);padding:32px 0;background:var(--soft);font-size:.9rem;color:var(--mute)}
+footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
+@media (max-width:720px){nav.main a:not(.gh){display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../logo.svg" alt="" width="28" height="28"><span>go<b>rus</b></span></a>
+    <nav class="main" aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../claude-code-memory/">Claude Code</a>
+      <a href="../vs-mem0/">vs Mem0</a>
+      <a href="./" aria-current="page">Architecture</a>
+      <a class="gh" href="https://github.com/chadixearth/gorus">Star on GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="crumb"><a href="../">gorus</a> / architecture</p>
+  <h1>How gorus Searches 100k Memories in 9.4 ms in Pure Go</h1>
+  <p class="lead"><code>go.mod</code> has zero external dependencies — no SQLite, no CGo, no ONNX runtime, no Python. Here is how gorus combines BM25, asymmetric quantized vector search, pure-Go Model2Vec inference, and CRC-32C index snapshots into one ~7 MB binary.</p>
+
+  <h2>1. Asymmetric 4-bit-plane popcount prefilter + int8 rerank</h2>
+  <p>Storing float32 embeddings for 100,000 memories burns memory bandwidth during scans. Storing 1-bit signs for both query and documents is fast, but on a 20k-memory sweep symmetric binary quantization kept the exact top 10 in only <strong>87%</strong> of queries.</p>
+  <p>gorus uses <strong>asymmetric quantization</strong> (<a href="https://github.com/chadixearth/gorus/blob/main/internal/mem/search.go"><code>internal/mem/search.go</code></a>): every corpus vector is stored once as per-vector-scaled <code>int8</code> (4&times; smaller than float32) plus ternary sign bits for dimensions exceeding <code>1.0 &times; mean(|x|)</code>. The query is quantized once per search into 4-bit magnitude bit-planes, so the prefilter scores 64 dimensions per CPU popcount loop:</p>
+<pre><code>for j := 0; j &lt; w; j++ {
+    dp, dn := row[j], row[w+j]
+    for b := 0; b &lt; queryBits; b++ {
+        qp, qn := planes[(2*b)*w+j], planes[(2*b+1)*w+j]
+        acc += (bits.OnesCount64(qp&amp;dp|qn&amp;dn) - bits.OnesCount64(qp&amp;dn|qn&amp;dp)) &lt;&lt; b
+    }
+}</code></pre>
+  <p>The best <code>max(256, 1% of store)</code> candidates are then rescored exactly against the <code>int8</code> slab using a 4&times;-unrolled dot product. On 20k memories, asymmetric prefiltering retains the exact top 10 in <strong>99.5%</strong> of queries while cutting 100k-memory search p99 from 15.8 ms (exact scan) to <strong>10.7 ms</strong> (p95 9.4 ms, full hybrid + entity graph).</p>
+
+  <h2>2. Pure-Go Model2Vec in 320 lines (0.9999 cosine match)</h2>
+  <p>Running ONNX or PyTorch just to embed short developer notes defeats the purpose of a single binary. Model2Vec distills a sentence transformer into a static token lookup table, reducing inference to WordPiece tokenization plus a vector mean.</p>
+  <p><code>gorus model pull minishlab/potion-base-8M</code> downloads <code>tokenizer.json</code> and <code>model.safetensors</code> directly from Hugging Face, parses the safetensors binary header in pure Go (<a href="https://github.com/chadixearth/gorus/blob/main/internal/mem/static.go"><code>internal/mem/static.go</code></a>), quantizes each vocabulary row to <code>int8</code> with a per-row float32 scale (shrinking ~30 MB to <strong>7.6 MiB</strong>), and runs BERT-uncased WordPiece in microseconds per memory. <code>TestStaticMatchesReference</code> verifies cosine similarity <strong>&ge; 0.9999</strong> against the Python <code>model2vec</code> reference implementation.</p>
+
+  <h2>3. Plain-text JSONL + OS locks + CRC-32C index snapshots</h2>
+  <p>Every memory lives in one append-only file, <code>~/.gorus/memories.jsonl</code>, so you can grep, diff or back it up with ordinary Unix/Windows tools. Multiple processes (e.g. a running Claude Code MCP server and a CLI invocation) share it safely:</p>
+  <ul>
+    <li><strong>Cross-process locks:</strong> Writes acquire an OS file lock (<code>flock</code> on Unix, <code>LockFileEx</code> on Windows) on a persistent <code>store.lock</code> file.</li>
+    <li><strong>Writers skip the reread:</strong> Under the lock, the writer applies its own appended records directly to memory instead of reopening the file (on Windows, reopening a freshly modified file triggers an ~10 ms antivirus scan). Other processes tail only the newly appended bytes before their next search.</li>
+    <li><strong>CRC-32C snapshots:</strong> <code>index.snap</code> caches postings, entities and quantized slabs along with the log byte offset and Castagnoli CRC-32C of <code>log[0:offset]</code>. On startup, gorus checks the prefix CRC and replays only the tail — loading 100,000 memories in <strong>354 ms</strong> instead of 1.44 s. A stale, foreign or corrupted snapshot is silently discarded.</li>
+  </ul>
+
+  <h2>4. Honest ablations: what stayed and what was dropped</h2>
+  <p>Every retrieval knob is tested against a bundled labelled eval (<a href="https://github.com/chadixearth/gorus/tree/main/testdata/eval"><code>testdata/eval</code></a>: 240 memories with near-duplicate distractors, 150 queries across identifier, keyword, typo, question, multi-answer, paraphrase and no-answer buckets):</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Embedder / Variant</th><th class="n">R@1</th><th class="n">R@5</th><th class="n">MRR@10</th><th class="n">Paraphrase R@5</th></tr></thead>
+      <tbody>
+        <tr class="hl"><th>potion-base-8M (default: relative-score fusion)</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td></tr>
+        <tr><th>potion-retrieval-32M (4&times; larger: 31.7 MiB)</th><td class="n">77.1%</td><td class="n">83.7%</td><td class="n">0.804</td><td class="n">37.1%</td></tr>
+        <tr><th>hash-512 (built-in, zero download)</th><td class="n">74.3%</td><td class="n">79.0%</td><td class="n">0.766</td><td class="n">17.1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <strong>Tested and dropped because they hurt the eval:</strong>
+    <ul>
+      <li><strong>Reciprocal Rank Fusion (RRF):</strong> scored MRR 0.786 vs <strong>0.800</strong> for relative-score fusion. Rank-only fusion throws away score margin, letting mediocre ties outvote decisive rare identifiers.</li>
+      <li><strong>Unanswerable relevance gate:</strong> emptied 6 of 10 no-answer queries, but cost 6 points of R@5 on real queries, so it is off by default.</li>
+      <li><strong>Dynamic BM25 coverage scaling &amp; hash+semantic vector blending:</strong> scored MRR 0.784–0.795 vs 0.800 default.</li>
+    </ul>
+  </div>
+
+  <p>Run the entire eval and ablation suite yourself with <code>gorus eval -emb hash,model:potion-base-8M -ablate -v</code> or benchmark your CPU with <code>gorus bench -n 100000</code>.</p>
+
+  <div class="cta">
+    <a class="btn pri" href="https://github.com/chadixearth/gorus">Inspect the source &amp; star on GitHub</a>
+    <a class="btn" href="../claude-code-memory/">Claude Code setup</a>
+    <a class="btn" href="../vs-mem0/">Compare vs Mem0 &amp; Zep</a>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <div><strong>gorus</strong> &mdash; MIT licensed, zero-dependency Go binary by Richard Legaspi.</div>
+    <div class="links">
+      <a href="../">Home</a>
+      <a href="../claude-code-memory/">Claude Code</a>
+      <a href="../vs-mem0/">vs Mem0</a>
+      <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Full Guide</a>
+      <a href="https://github.com/chadixearth/gorus">GitHub</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

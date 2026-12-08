@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gorus vs Mem0, Zep, Letta &amp; Local MCP Memory Servers</title>
+<meta name="description" content="Technical comparison of gorus vs Mem0, Zep/Graphiti, Letta, MCP reference memory, and MEMORY.md. When to pick a zero-LLM, 1 ms local Go binary.">
+<link rel="canonical" href="https://chadixearth.github.io/gorus/vs-mem0/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta name="author" content="Richard Legaspi">
+<meta name="theme-color" content="#0a6a7e">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="icon" href="../logo.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="gorus">
+<meta property="og:title" content="gorus vs Mem0, Zep, Letta &amp; Local MCP Memory Servers">
+<meta property="og:description" content="Zero-LLM, 1 ms local agent memory in one Go binary vs LLM-extracting platforms like Mem0, Zep and Letta.">
+<meta property="og:url" content="https://chadixearth.github.io/gorus/vs-mem0/">
+<meta property="og:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://chadixearth.github.io/gorus/og.png">
+<meta name="twitter:title" content="gorus vs Mem0, Zep, Letta &amp; Local MCP Memory Servers">
+<meta name="twitter:description" content="An honest technical breakdown of when to choose gorus vs Mem0, Zep/Graphiti, Letta, and reference MCP memory.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "gorus", "item": "https://chadixearth.github.io/gorus/"},
+    {"@type": "ListItem", "position": 2, "name": "gorus vs Mem0 & others", "item": "https://chadixearth.github.io/gorus/vs-mem0/"}
+   ]
+  },
+  {
+   "@type": "TechArticle",
+   "headline": "gorus vs Mem0, Zep, Letta and Local MCP Memory Servers",
+   "description": "Comparing local zero-dependency agent memory (gorus) with LLM-extracting platforms (Mem0, Zep/Graphiti, Letta) and the official MCP reference memory server.",
+   "datePublished": "2026-12-08",
+   "dateModified": "2026-12-08",
+   "author": {"@type": "Person", "name": "Richard Legaspi", "url": "https://github.com/chadixearth"},
+   "mainEntityOfPage": "https://chadixearth.github.io/gorus/vs-mem0/"
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is the main difference between gorus and Mem0?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Mem0 uses an LLM call on write to extract and reconcile memories from raw conversation transcripts and stores them in a vector database or hosted service. gorus makes zero LLM calls: the coding agent writes a concise memory directly via MCP or CLI, and gorus indexes it locally in ~1 ms with BM25, quantized vectors and a rule-based entity graph."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "When should I pick Mem0 or Zep instead of gorus?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Pick Mem0, Zep/Graphiti, or Letta if you are building a consumer chat application where you want a backend pipeline to automatically extract facts from long unstructured user conversations, track temporal fact superseding with an LLM, or run a hosted multi-tenant cloud service."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+:root{--bg:#fbfbf8;--ink:#12171e;--mute:#4b5563;--line:#dde1e6;--panel:#ffffff;--soft:#f1f3f0;--acc:#0a6a7e;--acc-ink:#ffffff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1117;--ink:#e8eef3;--mute:#a3b0bd;--line:#232d38;--panel:#111922;--soft:#141d27;--acc:#5fd0e6;--acc-ink:#06242b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.68 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-underline-offset:3px}code{font-family:var(--mono);font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 90%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+header.top .wrap{display:flex;align-items:center;gap:16px;height:56px}
+.brand{display:inline-flex;align-items:center;gap:9px;font:700 1.05rem var(--mono);color:var(--ink);text-decoration:none}
+.brand b{color:var(--acc)}.brand img{border-radius:7px}
+nav.main{margin-left:auto;display:flex;gap:4px;align-items:center;overflow-x:auto}
+nav.main a{color:var(--mute);text-decoration:none;font-size:.88rem;padding:.4rem .6rem;border-radius:6px;white-space:nowrap}
+nav.main a:hover,nav.main a[aria-current="page"]{color:var(--ink);background:var(--soft)}
+nav.main a.gh{border:1px solid var(--line);color:var(--ink);font-weight:600}
+main{padding:48px 0 64px}
+.crumb{font:.82rem var(--mono);color:var(--mute);margin:0 0 14px}
+h1{font-size:clamp(1.9rem,4.4vw,2.85rem);line-height:1.12;letter-spacing:-.03em;margin:0 0 16px;font-weight:750}
+.lead{font-size:1.1rem;color:var(--mute);max-width:72ch;margin:0 0 28px}
+h2{font-size:1.45rem;letter-spacing:-.02em;margin:40px 0 12px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:18px 0}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:.88rem}
+th,td{text-align:left;padding:11px 12px;border-top:1px solid var(--line);vertical-align:top}
+thead th{font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--soft);border-top:0}
+tr.hl>*{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:22px 0}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:20px 22px}
+.card h3{margin:0 0 8px;font-size:1.05rem}
+.card ul{margin:0;padding-left:18px;color:var(--mute)}
+.card li{margin:.4rem 0}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
+.btn{display:inline-flex;align-items:center;padding:.7rem 1.1rem;border-radius:8px;font-weight:650;font-size:.94rem;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+footer{border-top:1px solid var(--line);padding:32px 0;background:var(--soft);font-size:.9rem;color:var(--mute)}
+footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
+@media (max-width:720px){.grid{grid-template-columns:1fr}nav.main a:not(.gh){display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../logo.svg" alt="" width="28" height="28"><span>go<b>rus</b></span></a>
+    <nav class="main" aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../claude-code-memory/">Claude Code</a>
+      <a href="./" aria-current="page">vs Mem0</a>
+      <a href="../architecture/">Architecture</a>
+      <a class="gh" href="https://github.com/chadixearth/gorus">Star on GitHub</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="crumb"><a href="../">gorus</a> / vs-mem0</p>
+  <h1>gorus vs Mem0, Zep, Letta &amp; Local MCP Memory</h1>
+  <p class="lead">Most agent memory projects sit on one of two opposite trade-offs: heavy LLM-extracting pipelines backed by external databases, or minimal text files with no semantic search. gorus sits squarely in the middle for local coding agents: hybrid retrieval + entity graph with zero LLM calls and zero runtime dependencies.</p>
+
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Runtime &amp; Dependencies</th>
+          <th>LLM call on write?</th>
+          <th>Storage</th>
+          <th>Search</th>
+          <th>Fully offline</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hl">
+          <th>gorus</th>
+          <td>1 static Go binary (0 external deps)</td>
+          <td>No (rule-based entities + dedup)</td>
+          <td>1 plain-text JSONL file + CRC snapshot</td>
+          <td>BM25 + quantized vector + entity graph, token-budgeted</td>
+          <td>Yes (hash or 7.6 MiB pure-Go Model2Vec)</td>
+        </tr>
+        <tr>
+          <th>Mem0</th>
+          <td>Python / TS SDK + vector store or hosted API</td>
+          <td>Yes by default (fact extraction)</td>
+          <td>Vector DB (varies)</td>
+          <td>Vector similarity (+ optional graph)</td>
+          <td>With local LLM + local embedder</td>
+        </tr>
+        <tr>
+          <th>Zep / Graphiti</th>
+          <td>Python + graph database or managed cloud</td>
+          <td>Yes (temporal graph extraction)</td>
+          <td>Graph DB (Neo4j / FalkorDB)</td>
+          <td>Temporal graph + semantic + keyword</td>
+          <td>With local models + local graph DB</td>
+        </tr>
+        <tr>
+          <th>Letta (MemGPT)</th>
+          <td>Python server &amp; agent runtime</td>
+          <td>Yes (agent edits memory blocks)</td>
+          <td>Database</td>
+          <td>In-context blocks + archival vector search</td>
+          <td>With local models</td>
+        </tr>
+        <tr>
+          <th><code>@modelcontextprotocol/server-memory</code></th>
+          <td>Node.js (<code>npx</code>)</td>
+          <td>No</td>
+          <td>1 JSONL knowledge-graph file</td>
+          <td>Substring match over entities/observations</td>
+          <td>Yes</td>
+        </tr>
+        <tr>
+          <th>Claude <code>MEMORY.md</code></th>
+          <td>Built-in Markdown files</td>
+          <td>No</td>
+          <td>Markdown directory</td>
+          <td>Linear file read / grep</td>
+          <td>Yes</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="color:var(--mute);font-size:.88rem">Snapshot as of December 2026. These projects evolve rapidly; <a href="https://github.com/chadixearth/gorus/issues">open an issue</a> if a cell needs updating.</p>
+
+  <h2>Honest decision guide</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Pick gorus when you want&hellip;</h3>
+      <ul>
+        <li><strong>Zero infrastructure:</strong> one static binary (~7 MB), no Python venvs, no Docker DBs, no API keys.</li>
+        <li><strong>Sub-10ms local speed:</strong> 1.2 ms writes at 10k memories; 9.4 ms p95 hybrid search at 100k.</li>
+        <li><strong>Inspectable plain-text data:</strong> grep, diff, git-track or copy <code>~/.gorus/memories.jsonl</code> directly.</li>
+        <li><strong>Coding-agent accuracy:</strong> splits <code>camelCase</code>/<code>snake_case</code> identifiers, preserves plural acronyms (<code>JWTs</code>, <code>APIs</code>), and caps recall to ~285 tokens.</li>
+        <li><strong>Multi-tool sharing:</strong> Claude Code, Cursor, Codex, Gemini CLI and CLI scripts reading/writing one locked log concurrently.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Pick Mem0, Zep or Letta when you want&hellip;</h3>
+      <ul>
+        <li><strong>Automatic extraction from raw chat logs:</strong> you don’t want the calling agent to decide what to remember.</li>
+        <li><strong>Complex temporal fact reconciliation:</strong> an LLM explicitly invalidating older contradictory facts over time.</li>
+        <li><strong>Managed multi-tenant cloud APIs:</strong> building a SaaS consumer chatbot with per-end-user hosted memory.</li>
+        <li><strong>Deep conceptual paraphrasing with zero shared words:</strong> static Model2Vec models still trail full neural transformers on pure zero-overlap paraphrases (gorus reports 37.1% paraphrase R@5 openly, or you can point gorus at Ollama/OpenAI via <code>GORUS_EMBED_URL</code>).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="cta">
+    <a class="btn pri" href="https://github.com/chadixearth/gorus">Star gorus on GitHub</a>
+    <a class="btn" href="../claude-code-memory/">Claude Code setup</a>
+    <a class="btn" href="../architecture/">Pure-Go architecture &amp; ablations</a>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <div><strong>gorus</strong> &mdash; MIT licensed, zero-dependency Go binary by Richard Legaspi.</div>
+    <div class="links">
+      <a href="../">Home</a>
+      <a href="../claude-code-memory/">Claude Code</a>
+      <a href="../architecture/">Architecture</a>
+      <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Full Guide</a>
+      <a href="https://github.com/chadixearth/gorus">GitHub</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

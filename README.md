@@ -4,19 +4,27 @@
 
 [![CI](https://github.com/chadixearth/gorus/actions/workflows/ci.yml/badge.svg)](https://github.com/chadixearth/gorus/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/chadixearth/gorus)](https://github.com/chadixearth/gorus/releases)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20(Go%20stdlib)-0a6a7e)](go.mod)
 [![Go Reference](https://pkg.go.dev/badge/github.com/chadixearth/gorus.svg)](https://pkg.go.dev/github.com/chadixearth/gorus)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![gorus MCP server on Glama](https://glama.ai/mcp/servers/chadixearth/gorus/badges/score.svg)](https://glama.ai/mcp/servers/chadixearth/gorus)
 
-**gorus is a long-term memory store and MCP server for AI coding agents such as Claude Code, Cursor, Codex and Gemini CLI.** It is one static Go binary: agents store decisions, lessons and facts, and find them again with hybrid BM25 + vector search and an entity graph, in about a millisecond. No Python, GPU, API key or database server is needed.
+**Long-term memory store and MCP server for AI coding agents (Claude Code, Cursor, Codex, Gemini CLI) in one zero-dependency static Go binary.** Agents store decisions, lessons and facts, and retrieve them with hybrid BM25 + quantized vector + rule-based entity-graph search in about a millisecond. No Python, GPU, API key or database server is needed.
 
-[Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Releases](https://github.com/chadixearth/gorus/releases) · [Glama listing](https://glama.ai/mcp/servers/chadixearth/gorus) (browse the tools and the quality score before installing)
+[Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Claude Code vs MEMORY.md](https://chadixearth.github.io/gorus/claude-code-memory/) · [vs Mem0 & others](https://chadixearth.github.io/gorus/vs-mem0/) · [Architecture](https://chadixearth.github.io/gorus/architecture/) · [Releases](https://github.com/chadixearth/gorus/releases) · [Glama](https://glama.ai/mcp/servers/chadixearth/gorus)
+
+| Zero deps | ~1 ms writes | 9.4 ms p95 @ 100k | ~285 tokens / recall |
+|---|---|---|---|
+| Pure Go stdlib (`go.mod` has 0 `require` lines) | 1.2 ms @ 10k, 3.5 ms @ 100k with dedup | Full hybrid search + entity graph on laptop CPU | Token-budgeted output, never a file dump |
 
 ![gorus storing three memories and finding them again with a hybrid search, plus a linked memory from the entity graph](docs/demo.gif)
 
+> **Why not just use Claude Code's built-in `MEMORY.md` files?**
+> Markdown memory files work when you have 10 notes. Once you have hundreds across repos, dumping files into context wastes thousands of tokens and misses cross-project lessons. **gorus** keeps everything in one greppable `memories.jsonl`, recalls only the relevant ~285 tokens via hybrid BM25 + semantic vectors + entity links, deduplicates automatically, and shares memory across Claude Code, Cursor, Codex and CLI scripts simultaneously. You can import your existing Claude memories in one line: `gorus import ~/.claude/projects/<project>/memory -ns myproject`.
+
 ## Quick start
 
-**Install** (no Go required — downloads the verified binary from [Releases](https://github.com/chadixearth/gorus/releases)):
+**1. Install** (no Go required — SHA-256 verified against `checksums.txt` from [Releases](https://github.com/chadixearth/gorus/releases)):
 
 ```bash
 # macOS / Linux
@@ -28,9 +36,9 @@ curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh |
 irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex
 ```
 
-Or with **Go 1.22+**: `go install github.com/chadixearth/gorus/cmd/gorus@latest` (or Docker: `docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus`).
+Or with **Go 1.22+**: `go install github.com/chadixearth/gorus/cmd/gorus@latest` · **Docker**: `docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus`
 
-**Use & connect to Claude Code:**
+**2. Enable local semantic search & connect your agent:**
 
 ```bash
 gorus model pull minishlab/potion-base-8M             # optional 7.6 MiB pure-Go semantic model (recommended)
@@ -39,28 +47,103 @@ gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -
 gorus search "jwt signing"
 ```
 
-To update later, re-run the installer, run `go install` again, or download the new binary; **Watch → Custom → Releases** on GitHub tells you when there is one. Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
+<details>
+<summary><strong>Drop-in MCP configs for Cursor, Codex, Gemini CLI, OpenCode &amp; Docker</strong></summary>
+
+Any client that speaks MCP over stdio works with `gorus mcp` (add `"-ns", "my-project"` to scope a workspace while still reading global memories):
+
+**Cursor (`.cursor/mcp.json`) / Claude Desktop / Windsurf / OpenCode:**
+```json
+{
+  "mcpServers": {
+    "gorus": {
+      "command": "gorus",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+```toml
+[mcp_servers.gorus]
+command = "gorus"
+args = ["mcp"]
+```
+
+**Gemini CLI (`~/.gemini/settings.json`):**
+```json
+{
+  "mcpServers": {
+    "gorus": {
+      "command": "gorus",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+**Docker (no local binary needed):**
+```json
+{
+  "mcpServers": {
+    "gorus": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "${HOME}/.gorus:/data", "ghcr.io/chadixearth/gorus"]
+    }
+  }
+}
+```
+
+See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for `CLAUDE.md` instructions and project namespaces.
+
+</details>
+
+To update later, re-run the installer, run `go install` again, or download the new binary; **Watch → Custom → Releases** on GitHub tells you when there is one.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Agents["Claude Code · Cursor · Codex · CLI"] -->|"stdio MCP / CLI"| Router["gorus (static Go binary, 0 deps)"]
+  subgraph Engine["Hybrid retrieval & index"]
+    BM25["BM25 lexical\n(camelCase/snake_case + tags)"]
+    Vec["Two-stage vectors\n(4-bit popcount -> int8 rerank)"]
+    Graph["Rule-based entity graph\n(identifiers, paths, #tags)"]
+    Fuse["Relative-score fusion\n+ recency + focus clip"]
+    BM25 --> Fuse
+    Vec --> Fuse
+    Graph --> Fuse
+  end
+  Router --> BM25
+  Router --> Vec
+  Router --> Graph
+  Fuse -->|"~285 tokens (budgeted)"| Agents
+  Router <-->|"OS file lock + tail replay"| Log["~/.gorus/memories.jsonl\n(plain-text source of truth)"]
+  Router <-->|"CRC-32C validated cache"| Snap["~/.gorus/index.snap"]
+```
 
 ## Features
 
-- **Hybrid retrieval**: BM25 keyword search plus vector similarity, fused by relative score.
-- **Entity graph**: identifiers, paths, acronyms, names and tags are pulled out of every memory with plain rules (no LLM), and search adds linked memories ("linked by billinggateway").
-- **Token-lean output**: results are compact and capped by a token budget, so recall costs a few hundred tokens, not a file dump.
-- **Dedup on write**: identical or near-identical memories in a namespace are merged (newest wording wins, tags are combined).
-- **MCP server** (stdio) and a CLI over the same store. Several processes can share one store: a CLI write shows up in a running MCP server without a restart.
-- **Pluggable embedder**: a built-in hashing embedder by default; a Model2Vec static model (`gorus model pull`, 7.6 MiB, pure Go inference, microseconds per memory) for paraphrase matching; or any OpenAI-compatible `/v1/embeddings` endpoint (Ollama, LM Studio, OpenAI).
+- **Zero external dependencies**: pure Go standard library (`go.mod` has zero `require` entries) compiled into one ~7 MB static binary.
+- **Hybrid retrieval**: BM25 keyword search plus vector similarity, fused by relative score (outperformed RRF on the bundled eval).
+- **Entity graph without an LLM**: identifiers (`AuthService`, `billing_gateway`), paths, acronyms, names and tags are extracted with deterministic rules, and search appends linked memories (`linked by #auth`).
+- **Token-lean output**: long memories are sentence-clipped to matching terms and capped by a token budget (`800` default; top 5 averages `~285` tokens), not a raw file dump.
+- **Dedup on write**: identical or near-identical memories in a namespace are merged (newest wording wins, tags combine).
+- **Multi-process safe MCP + CLI**: several agents and CLI commands can share one store simultaneously via OS file locks; a CLI write shows up in a running MCP server immediately without a restart.
+- **Pluggable embedders**: built-in hashing embedder by default; a pure-Go Model2Vec static model (`gorus model pull minishlab/potion-base-8M`, 7.6 MiB int8, microseconds per memory, `0.9999` cosine match to Python `model2vec`); or any OpenAI-compatible `/v1/embeddings` endpoint (Ollama, LM Studio, OpenAI).
 
 ## How gorus compares with other agent memory tools
 
-| | gorus | Mem0 | Zep / Graphiti | Letta (MemGPT) | MCP reference memory server | graphify |
-|---|---|---|---|---|---|---|
-| Runtime | one static Go binary | Python / TypeScript library or hosted service | Python library plus a graph database, or hosted service | Python agent server | Node.js package | Python tool |
-| Needs an LLM to write a memory | no | yes (extraction) | yes (extraction) | yes (the agent edits its own memory) | no | yes (extraction) |
-| Storage | one JSONL file | vector store (several supported) | graph database | database | one JSONL file | generated graph files |
-| Search | BM25 + vector + entity graph, token-budgeted | vector (+ graph option) | graph + semantic + keyword | agent-driven | text match over entities | graph queries and reports |
-| Fully offline | yes | with local models | with local models | with local models | yes | with local models |
+| | gorus | Built-in `MEMORY.md` | Mem0 | Zep / Graphiti | Letta (MemGPT) | MCP reference memory | graphify |
+|---|---|---|---|---|---|---|---|
+| Runtime | 1 static Go binary (0 deps) | Plain Markdown files | Python / TS SDK or hosted | Python + graph DB or hosted | Python agent server | Node.js (`npx`) | Python tool |
+| Needs LLM on write | no | no | yes (extraction) | yes (extraction) | yes (agent self-edit) | no | yes (extraction) |
+| Storage | 1 plain-text JSONL file | Many `.md` files | Vector store | Graph DB | Database | 1 JSONL file | Generated graph files |
+| Search | BM25 + vector + entity graph, token-budgeted | Full file read / grep | Vector (+ optional graph) | Graph + semantic + keyword | Agent-driven | Substring match on entities | Graph queries & reports |
+| Fully offline | yes | yes | with local models | with local models | with local models | yes | with local models |
 
-Comparison as of December 2026; the other projects change quickly, so check their docs and open an issue if a cell is out of date.
+Comparison as of December 2026; the other projects change quickly, so check their docs and open an issue if a cell is out of date. See the [full comparison breakdown](https://chadixearth.github.io/gorus/vs-mem0/).
 
 The short version: gorus is for an always-on memory an agent reads and writes every session, where each write costs about a millisecond and nothing leaves the machine. Pick a hosted or LLM-extracting system when you want the model to decide what to remember for you.
 
@@ -89,14 +172,15 @@ Full documentation: **[GUIDE.md](GUIDE.md)** (install, Claude Code setup, every 
 
 ## Build from source
 
-```
-go build -trimpath -ldflags "-s -w" -o bin/gorus.exe ./cmd/gorus
+```bash
+go build -trimpath -ldflags "-s -w" -o bin/gorus ./cmd/gorus       # macOS / Linux
+go build -trimpath -ldflags "-s -w" -o bin/gorus.exe ./cmd/gorus   # Windows
 go test ./...
 ```
 
 ## Use
 
-```
+```bash
 gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth -imp 5
 gorus search "jwt signing" -k 5 -budget 400
 gorus related da8a
@@ -106,22 +190,22 @@ gorus stats
 
 ### Claude Code (MCP)
 
-```
-claude mcp add gorus -- C:\path\to\gorus.exe mcp
+```bash
+claude mcp add gorus --scope user -- gorus mcp
 ```
 
 To scope a project, add `-ns <project>`. A namespaced server searches its own namespace plus global memories and writes to its namespace.
 
 ### Semantic embeddings (recommended)
 
-```
+```bash
 gorus model pull minishlab/potion-base-8M   # 30 MB download, stored as a 7.6 MiB int8 file; becomes the active embedder
 gorus model use hash                        # switch back
 ```
 
 Existing memories need nothing after a switch: the built-in and model embedders compute their vectors when the store loads.
 
-```
+```bash
 gorus eval -emb hash,model:potion-base-8M   # compare them on the bundled eval
 ```
 
@@ -131,7 +215,9 @@ An HTTP embedder still works: set `GORUS_EMBED_URL` (and `GORUS_EMBED_MODEL`, `G
 
 ## How it is fast
 
-- **Two-stage vector search.** Every vector is kept as int8 (per-vector scale) and as sign bits of its strong dimensions (|x| > mean |x|). The query keeps 4-bit magnitudes split into bit-planes, so the prefilter computes sum(q * sign(d)) with popcounts over 64 dimensions at a time (asymmetric quantization: the query is scored once and can afford precision the corpus cannot). The best max(256, 1% of the store) candidates are rescored exactly against int8. Swept on 20k memories: the prefilter keeps the exact top 10 in 99.5% of queries (sign bits of both sides: 87%).
+Deep dive: [Architecture & internals](https://chadixearth.github.io/gorus/architecture/).
+
+- **Two-stage vector search.** Every vector is kept as int8 (per-vector scale) and as sign bits of its strong dimensions (`|x| > mean |x|`). The query keeps 4-bit magnitudes split into bit-planes, so the prefilter computes `sum(q * sign(d))` with popcounts over 64 dimensions at a time (asymmetric quantization: the query is scored once and can afford precision the corpus cannot). The best `max(256, 1% of the store)` candidates are rescored exactly against int8. Swept on 20k memories: the prefilter keeps the exact top 10 in 99.5% of queries (sign bits of both sides: 87%).
 - **Index snapshot.** `index.snap` holds the built index (postings, entities, quantized vectors). It is trusted only if the log still starts with the exact bytes it covers (CRC-32C), then the log tail is replayed. A stale, foreign or truncated snapshot is ignored.
 - **Writes skip the reread.** The writer holds an OS file lock and applies its own records in memory; other processes see them through the log tail.
 - **Query IDF weighting** for the hashing embedder: rare query words steer the vector more than common ones; documents need no re-indexing.
@@ -157,15 +243,15 @@ Ryzen 5 7535HS, Windows 11, `gorus bench` with the hashing embedder. The memorie
 
 | memories | bulk insert | load from log | load from snapshot | single add (with dedup) | search p95 / p99 | exact scan p99 | recall@5 |
 |---|---|---|---|---|---|---|---|
-| 10,000  | 131 ms (77k/s)  | 130 ms | 26 ms  | 1.2 ms | 5.5 ms / 9.0 ms | 9.5 ms  | 98.6% |
-| 100,000 | 1.41 s (71k/s)  | 1.44 s | 354 ms | 3.5 ms | 9.4 ms / 10.7 ms | 15.8 ms | 98.8% |
+| 10,000 | 131 ms (77k/s) | 130 ms | 26 ms | 1.2 ms | 5.5 ms / 9.0 ms | 9.5 ms | 98.6% |
+| 100,000 | 1.41 s (71k/s) | 1.44 s | 354 ms | 3.5 ms | 9.4 ms / 10.7 ms | 15.8 ms | 98.8% |
 
 At 100k the two-stage search (p50 7.0 ms) agrees with an exact scan (p50 10.2 ms) on 86.7% of top-5 slots; the near-ties it swaps do not change recall@5. Search runs a full hybrid query with graph expansion, not only the vector stage.
 
 ## FAQ
 
 ### What is gorus?
-gorus is a local, long-term memory store for AI agents. It runs as an MCP server (stdio) and as a CLI over the same file. Agents save short memories such as decisions, lessons and facts, then recall the relevant ones in later sessions with hybrid keyword, vector and entity-graph search. It is written in Go and ships as one static binary.
+gorus is a local, long-term memory store for AI agents. It runs as an MCP server (stdio) and as a CLI over the same file. Agents save short memories such as decisions, lessons and facts, then recall the relevant ones in later sessions with hybrid keyword, vector and entity-graph search. It is written in pure Go (zero external dependencies) and ships as one static binary.
 
 ### How do I give Claude Code long-term memory?
 Install gorus, then run `claude mcp add gorus --scope user -- gorus mcp`. Claude Code gets the tools `memory_search`, `memory_store`, `memory_forget`, `memory_related`, `memory_get` and `memory_stats`. Add a line to your `CLAUDE.md` telling it to search memory before non-trivial work and store one line after it. [GUIDE.md](GUIDE.md#claude-code) has a ready-made snippet.
@@ -193,7 +279,9 @@ Any client that launches stdio MCP servers: Claude Code, Claude Desktop, Cursor,
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `go vet ./...` and `go test ./...` before sending a change, and `gorus eval` if it touches retrieval. If gorus is useful to you, a GitHub star helps other people find it.
+Issues and pull requests are welcome. Run `go vet ./...` and `go test ./...` before sending a change, and `gorus eval` if it touches retrieval.
+
+If gorus saves you tokens or keeps your agents from repeating old mistakes, **a GitHub star** helps other developers find it.
 
 ## Citation and license
 

@@ -14,9 +14,12 @@ Key facts:
 
 ## Docs
 
-- [README](https://github.com/chadixearth/gorus/blob/main/README.md): overview, comparison with other agent memory tools, benchmarks, FAQ
+- [README](https://github.com/chadixearth/gorus/blob/main/README.md): overview, architecture diagram, comparison with MEMORY.md & Mem0, benchmarks, FAQ
 - [Complete guide](https://github.com/chadixearth/gorus/blob/main/GUIDE.md): install, Claude Code and MCP setup, every command and MCP tool, embedders, import, maintenance, troubleshooting
 - [Website](https://chadixearth.github.io/gorus/)
+- [Long-term memory for Claude Code (vs MEMORY.md)](https://chadixearth.github.io/gorus/claude-code-memory/): setup, importing existing Claude memories, token savings
+- [gorus vs Mem0, Zep, Letta & local MCP memory](https://chadixearth.github.io/gorus/vs-mem0/): honest comparison and decision guide
+- [Pure-Go architecture & eval ablations](https://chadixearth.github.io/gorus/architecture/): asymmetric 4-bit-plane popcount prefilter, pure-Go Model2Vec, CRC-32C index snapshots
 
 ## Optional
 
