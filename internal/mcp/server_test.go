@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 func TestServeProtocol(t *testing.T) {

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"gorus/internal/mcp"
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mcp"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 const version = "0.1.0"

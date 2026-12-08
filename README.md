@@ -1,6 +1,26 @@
-# gorus
+# gorus: fast local memory for AI agents
 
-Fast local memory for AI agents. One static Go binary with no dependencies, no Python, no model download and no database server.
+[![CI](https://github.com/chadixearth/gorus/actions/workflows/ci.yml/badge.svg)](https://github.com/chadixearth/gorus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/chadixearth/gorus)](https://github.com/chadixearth/gorus/releases)
+[![Go Reference](https://pkg.go.dev/badge/github.com/chadixearth/gorus.svg)](https://pkg.go.dev/github.com/chadixearth/gorus)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**gorus is a long-term memory store and MCP server for AI coding agents such as Claude Code, Cursor, Codex and Gemini CLI.** It is one static Go binary: agents store decisions, lessons and facts, and find them again with hybrid BM25 + vector search and an entity graph, in about a millisecond. No Python, GPU, API key or database server is needed.
+
+[Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Releases](https://github.com/chadixearth/gorus/releases)
+
+## Quick start
+
+```bash
+go install github.com/chadixearth/gorus/cmd/gorus@latest   # or download a binary from Releases
+claude mcp add gorus --scope user -- gorus mcp             # give Claude Code long-term memory
+gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth
+gorus search "jwt signing"
+```
+
+Any MCP client works the same way: run `gorus mcp` over stdio. See [GUIDE.md](GUIDE.md#4-connect-it-to-claude-code-and-other-agents) for Cursor, Codex, Gemini CLI and OpenCode.
+
+## Features
 
 - **Hybrid retrieval**: BM25 keyword search plus vector similarity, fused by relative score.
 - **Entity graph**: identifiers, paths, acronyms, names and tags are pulled out of every memory with plain rules (no LLM), and search adds linked memories ("linked by billinggateway").
@@ -9,7 +29,19 @@ Fast local memory for AI agents. One static Go binary with no dependencies, no P
 - **MCP server** (stdio) and a CLI over the same store. Several processes can share one store: a CLI write shows up in a running MCP server without a restart.
 - **Pluggable embedder**: a built-in hashing embedder by default; a Model2Vec static model (`gorus model pull`, 7.6 MiB, pure Go inference, microseconds per memory) for paraphrase matching; or any OpenAI-compatible `/v1/embeddings` endpoint (Ollama, LM Studio, OpenAI).
 
-## How it compares with graphify
+## How gorus compares with other agent memory tools
+
+| | gorus | Mem0 | Zep / Graphiti | Letta (MemGPT) | MCP reference memory server | graphify |
+|---|---|---|---|---|---|---|
+| Runtime | one static Go binary | Python / TypeScript library or hosted service | Python library plus a graph database, or hosted service | Python agent server | Node.js package | Python tool |
+| Needs an LLM to write a memory | no | yes (extraction) | yes (extraction) | yes (the agent edits its own memory) | no | yes (extraction) |
+| Storage | one JSONL file | vector store (several supported) | graph database | database | one JSONL file | generated graph files |
+| Search | BM25 + vector + entity graph, token-budgeted | vector (+ graph option) | graph + semantic + keyword | agent-driven | text match over entities | graph queries and reports |
+| Fully offline | yes | with local models | with local models | with local models | yes | with local models |
+
+Comparison as of December 2026; the other projects change quickly, so check their docs and open an issue if a cell is out of date.
+
+The short version: gorus is for an always-on memory an agent reads and writes every session, where each write costs about a millisecond and nothing leaves the machine. Pick a hosted or LLM-extracting system when you want the model to decide what to remember for you.
 
 graphify builds a knowledge graph of a whole corpus (code, docs, papers) with LLM extraction, community detection and HTML reports: a heavy, one-off analysis. gorus is the opposite trade: a small, always-on memory an agent reads and writes every session, where each write costs about a millisecond and each search a millisecond or two. Use graphify to understand a codebase and gorus to remember decisions about it.
 
@@ -34,7 +66,7 @@ Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Ea
 
 Full documentation: **[GUIDE.md](GUIDE.md)** (install, Claude Code setup, every command and MCP tool, embedders, import, maintenance, eval, troubleshooting).
 
-## Build
+## Build from source
 
 ```
 go build -trimpath -ldflags "-s -w" -o bin/gorus.exe ./cmd/gorus
@@ -103,3 +135,40 @@ Ryzen 5 7535HS, Windows 11, `gorus bench` with the hashing embedder. The memorie
 | 100,000 | 1.41 s (71k/s)  | 1.44 s | 354 ms | 3.5 ms | 9.4 ms / 10.7 ms | 15.8 ms | 98.8% |
 
 At 100k the two-stage search (p50 7.0 ms) agrees with an exact scan (p50 10.2 ms) on 86.7% of top-5 slots; the near-ties it swaps do not change recall@5. Search runs a full hybrid query with graph expansion, not only the vector stage.
+
+## FAQ
+
+### What is gorus?
+gorus is a local, long-term memory store for AI agents. It runs as an MCP server (stdio) and as a CLI over the same file. Agents save short memories such as decisions, lessons and facts, then recall the relevant ones in later sessions with hybrid keyword, vector and entity-graph search. It is written in Go and ships as one static binary.
+
+### How do I give Claude Code long-term memory?
+Install gorus, then run `claude mcp add gorus --scope user -- gorus mcp`. Claude Code gets the tools `memory_search`, `memory_store`, `memory_forget`, `memory_related`, `memory_get` and `memory_stats`. Add a line to your `CLAUDE.md` telling it to search memory before non-trivial work and store one line after it. [GUIDE.md](GUIDE.md#claude-code) has a ready-made snippet.
+
+### Does gorus need an API key, a GPU or Python?
+No. The default hashing embedder is built in, and the optional Model2Vec model (`gorus model pull minishlab/potion-base-8M`, 7.6 MiB) runs in pure Go on the CPU in microseconds per memory. You can point it at an OpenAI-compatible embeddings endpoint (Ollama, LM Studio, OpenAI) if you want, but nothing requires one.
+
+### How is gorus different from Mem0?
+Mem0 uses an LLM to extract and update memories and stores them in a vector database, either in your Python or TypeScript app or as a hosted service. gorus calls no LLM: the agent writes the memory text itself, and gorus indexes it in a local file with BM25, quantized vectors and a rule-based entity graph. That makes writes about a millisecond and fully offline.
+
+### Can several agents or processes share one memory store?
+Yes. All processes use the same log file, guarded by an OS file lock. A memory written by the CLI or by another agent shows up in a running MCP server without a restart. Namespaces (`-ns <project>`) keep projects apart while still sharing global memories.
+
+### Where are memories stored, and can I read them?
+In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export` writes the live memories, and `gorus compact` removes superseded lines.
+
+### Can I import my existing Claude Code memory files?
+Yes. `gorus import ~/.claude/projects/<project>/memory -ns <project>` reads Markdown memory files (frontmatter aware), plain text and JSONL. Near-duplicates are merged on import, so running it twice is safe.
+
+### How fast is it, and how many memories can it hold?
+On a Ryzen 5 7535HS laptop, a full hybrid search over 100,000 memories has a p95 latency of 9.4 ms, and a single write with dedup takes 3.5 ms. A 100,000-memory store loads from its index snapshot in 354 ms. See [Benchmarks](#benchmarks).
+
+### Which MCP clients does gorus work with?
+Any client that launches stdio MCP servers: Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and others. It supports MCP protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25.
+
+## Contributing
+
+Issues and pull requests are welcome. Run `go vet ./...` and `go test ./...` before sending a change, and `gorus eval` if it touches retrieval. If gorus is useful to you, a GitHub star helps other people find it.
+
+## Citation and license
+
+If you use gorus in research or a write-up, cite it with the "Cite this repository" button (from [CITATION.cff](CITATION.cff)). gorus is released under the [MIT License](LICENSE).

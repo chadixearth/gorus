@@ -10,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 type evalDoc struct {

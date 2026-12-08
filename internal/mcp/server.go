@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 type Server struct {

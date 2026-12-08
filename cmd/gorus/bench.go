@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 var benchWords = strings.Fields(`auth token session cookie jwt oauth refresh rotate expiry login logout

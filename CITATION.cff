@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use gorus in your work, please cite it as below."
+title: "gorus: fast local memory for AI agents"
+abstract: >-
+  gorus is a long-term memory store and MCP server for AI coding agents,
+  written in Go as one static binary. It combines BM25 keyword search,
+  quantized vector search and a rule-based entity graph, returns results
+  under a token budget, and runs fully offline with no Python, GPU or
+  database server.
+type: software
+authors:
+  - family-names: Legaspi
+    given-names: Richard
+version: 0.1.0
+date-released: 2026-12-07
+license: MIT
+url: "https://chadixearth.github.io/gorus/"
+repository-code: "https://github.com/chadixearth/gorus"
+keywords:
+  - ai-agents
+  - agent-memory
+  - long-term-memory
+  - mcp
+  - model-context-protocol
+  - claude-code
+  - semantic-search
+  - bm25
+  - embeddings
+  - model2vec
+  - go

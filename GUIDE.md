@@ -22,11 +22,19 @@ Contents
 
 ## 1. Install
 
-You need Go 1.26 or newer (`go version`). Nothing else.
+**Prebuilt binary (no Go needed).** Download the archive for your OS and CPU from [Releases](https://github.com/chadixearth/gorus/releases) (Windows, macOS, Linux; amd64 and arm64), unpack it, and put `gorus` on your `PATH`.
+
+**With Go 1.26 or newer:**
 
 ```bash
-git clone https://github.com/chadixearth/GoRusEmbeddings.git
-cd GoRusEmbeddings
+go install github.com/chadixearth/gorus/cmd/gorus@latest
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/chadixearth/gorus.git
+cd gorus
 go build -trimpath -ldflags "-s -w" -o bin/gorus.exe ./cmd/gorus     # Windows
 go build -trimpath -ldflags "-s -w" -o bin/gorus ./cmd/gorus         # macOS / Linux
 go test ./...                                                       # optional

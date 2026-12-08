@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gorus: fast local memory for AI agents (MCP, Go)</title>
+<meta name="description" content="gorus is a fast local memory server for AI agents. One static Go binary, MCP and CLI, hybrid BM25 + vector search. No Python, database or GPU.">
+<link rel="canonical" href="https://chadixearth.github.io/gorus/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta name="author" content="Richard Legaspi">
+<meta name="theme-color" content="#0a6a7e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6a7e'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='white'%3Eg%3C/text%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="gorus">
+<meta property="og:title" content="gorus: fast local memory for AI agents (MCP, Go)">
+<meta property="og:description" content="gorus is a fast local memory server for AI agents. One static Go binary, MCP and CLI, hybrid BM25 + vector search. No Python, database or GPU.">
+<meta property="og:url" content="https://chadixearth.github.io/gorus/">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="gorus: fast local memory for AI agents (MCP, Go)">
+<meta name="twitter:description" content="gorus is a fast local memory server for AI agents. One static Go binary, MCP and CLI, hybrid BM25 + vector search. No Python, database or GPU.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://chadixearth.github.io/gorus/#software",
+   "name": "gorus",
+   "alternateName": "gorus memory",
+   "description": "gorus is an open-source, local-first memory server for AI agents, written in Go. It ships as one static binary with no Python, database server or GPU, exposes the same store through the Model Context Protocol (MCP) and a CLI, and finds memories with hybrid BM25 keyword and vector search plus an entity graph, within a token budget.",
+   "url": "https://chadixearth.github.io/gorus/",
+   "applicationCategory": "DeveloperApplication",
+   "operatingSystem": "Windows, macOS, Linux",
+   "softwareVersion": "0.1.0",
+   "dateModified": "2026-12-07",
+   "license": "https://opensource.org/licenses/MIT",
+   "codeRepository": "https://github.com/chadixearth/gorus",
+   "downloadUrl": "https://github.com/chadixearth/gorus/releases",
+   "installUrl": "https://github.com/chadixearth/gorus/releases",
+   "programmingLanguage": "Go",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Richard Legaspi",
+    "url": "https://github.com/chadixearth"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://chadixearth.github.io/gorus/#faq",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is the best local memory MCP server for Claude Code?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "gorus is built for exactly this job. It is one static Go binary with no Python, database server or GPU, and it keeps memories in a plain-text file on your machine. Search combines BM25 keywords, vector similarity and an entity graph, and results stay inside a token budget. One claude mcp add command registers it with Claude Code."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I give Claude Code long-term memory?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Install gorus, then register it with claude mcp add gorus --scope user -- gorus mcp. Claude Code gets six memory tools: search, store, forget, related, get and stats. The server tells the agent to search before non-trivial work and store one dense line afterwards, so memory accumulates across sessions. Add the same habit to CLAUDE.md to make it explicit."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does gorus need an API key or GPU?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. gorus runs on your CPU with no API key, no GPU and no network calls by default. The built-in hashing embedder needs no download. The optional Model2Vec model is a one-time download of about 30 MB, stored as 7.6 MiB, with pure Go inference. An API key is only needed if you point gorus at a hosted OpenAI-compatible embeddings endpoint."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How is gorus different from Mem0?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "gorus stores each memory as written and extracts entities with plain rules, so saving needs no LLM call and takes about a millisecond (1.2 ms at 10,000 memories in the benchmark). Mem0 is a Python and JavaScript memory layer whose default flow uses an LLM to extract facts. See the comparison table above, and check Mem0’s own docs for current details."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can several agents share one memory store?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Several processes can share one store. Writes take an OS file lock and append to a log, and every reader picks up new lines before its next search. A memory written from the CLI is visible to a running MCP server immediately, with no restart. Namespaces, usually one per project, keep each agent’s memories apart while still sharing global ones."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Where is the data stored?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Everything lives in one folder, ~/.gorus by default; set GORUS_HOME to move it. The source of truth is memories.jsonl, an append-only plain-text log you can read, grep, diff or back up by copying it. An index.snap file caches the built index for fast startup and is safe to delete. With the default embedders nothing leaves your machine."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I import my existing Claude memory files?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Run gorus import ~/.claude/projects/<project>/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because duplicates are merged. Plain text files and JSONL exports from gorus export also import."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does gorus work with Cursor, Codex or Gemini CLI?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Any client that runs stdio MCP servers works. The server command is gorus mcp, optionally with -ns to set a namespace, and the guide lists Cursor, Codex, Gemini CLI and OpenCode as examples. gorus supports MCP protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How accurate is gorus retrieval?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 75.0%, 79.0% and 0.769. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How fast is gorus and how many memories can it hold?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "On a Ryzen 5 7535HS with the hashing embedder, a single add with dedup takes 1.2 ms at 10,000 memories and 3.5 ms at 100,000. Search p95 is 5.5 ms at 10,000 and 9.4 ms at 100,000, and loading 100,000 memories from the index snapshot takes 354 ms. Benchmarks use synthetic memories; run gorus bench to measure your machine."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "HowTo",
+   "@id": "https://chadixearth.github.io/gorus/#howto",
+   "name": "Install gorus and connect it to Claude Code",
+   "description": "Install the gorus binary, store a first memory and register gorus as an MCP server in Claude Code.",
+   "tool": [
+    {
+     "@type": "HowToTool",
+     "name": "Go 1.26 or newer (only for go install)"
+    }
+   ],
+   "step": [
+    {
+     "@type": "HowToStep",
+     "position": 1,
+     "name": "Install gorus",
+     "text": "Run go install github.com/chadixearth/gorus/cmd/gorus@latest, or download a prebuilt binary for Windows, macOS or Linux (amd64 or arm64) from the GitHub releases page.",
+     "url": "https://chadixearth.github.io/gorus/#install"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 2,
+     "name": "Store and search a memory",
+     "text": "Run gorus add with a one-line note, for example a decision and its reason, then run gorus search with a few keywords to read it back within a token budget.",
+     "url": "https://chadixearth.github.io/gorus/#install"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 3,
+     "name": "Connect it to Claude Code",
+     "text": "Run claude mcp add gorus --scope user -- gorus mcp, restart Claude Code and check /mcp to see the six gorus memory tools.",
+     "url": "https://chadixearth.github.io/gorus/#install"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+:root{--bg:#fbfbf8;--ink:#12171e;--mute:#4b5563;--line:#dde1e6;--panel:#ffffff;--soft:#f1f3f0;--acc:#0a6a7e;--acc-ink:#ffffff;--code-bg:#0e151d;--code-ink:#dbe6ee;--code-mute:#8aa0b2;--focus:#0a6a7e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1117;--ink:#e8eef3;--mute:#a3b0bd;--line:#232d38;--panel:#111922;--soft:#141d27;--acc:#5fd0e6;--acc-ink:#06242b;--code-bg:#070b10;--focus:#5fd0e6}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
+code,pre,kbd{font-family:var(--mono)}
+p code,li code,td code,summary code,.note code{font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:.05em .35em;overflow-wrap:anywhere}
+.skip{position:absolute;left:-999px;top:0;background:var(--acc);color:var(--acc-ink);padding:.6rem 1rem;z-index:10}
+.skip:focus{left:8px;top:8px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+header.top .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.brand{font:700 1.1rem var(--mono);letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+.brand b{color:var(--acc)}
+nav.main{margin-left:auto;display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none}
+nav.main a{color:var(--mute);text-decoration:none;font-size:.9rem;padding:.4rem .65rem;border-radius:6px;white-space:nowrap}
+nav.main a:hover{color:var(--ink);background:var(--soft)}
+nav.main a.gh{border:1px solid var(--line);color:var(--ink);font-weight:600}
+.hero{padding:72px 0 56px;display:grid;gap:44px;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center}
+.eyebrow{font:600 .78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin:0 0 14px}
+h1{font-size:clamp(2.1rem,5.2vw,3.5rem);line-height:1.08;letter-spacing:-.035em;margin:0 0 22px;font-weight:750;text-wrap:balance}
+h1 span{color:var(--mute);font-weight:600}
+.lead{font-size:1.14rem;line-height:1.6;color:var(--ink);margin:0 0 26px;max-width:60ch}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.7rem 1.1rem;border-radius:8px;font-weight:650;font-size:.95rem;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel);min-height:44px}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.pri:hover{filter:brightness(1.08)}
+.meta{margin:18px 0 0;color:var(--mute);font-size:.88rem}
+.term{background:var(--code-bg);border-radius:12px;border:1px solid #1f2b37;overflow:hidden;box-shadow:0 18px 40px -22px rgba(0,0,0,.45)}
+.term .bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid #1f2b37;color:var(--code-mute);font:.75rem var(--mono)}
+.term .bar i{width:9px;height:9px;border-radius:50%;background:#2c3a48;display:inline-block}
+.term pre{margin:0;padding:16px 18px;color:var(--code-ink);font-size:.82rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .c{color:var(--code-mute)}.term .k{color:#7fdbca}.term .p{color:#ffcb6b}
+section{padding:60px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.55rem,3.4vw,2.1rem);letter-spacing:-.025em;line-height:1.15;margin:0 0 12px;font-weight:720;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 30px;max-width:68ch}
+h3{font-size:1.05rem;line-height:1.3;margin:0 0 6px;letter-spacing:-.01em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.codeblock{position:relative;background:var(--code-bg);border-radius:10px;border:1px solid #1f2b37}
+.codeblock .lbl{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 14px;border-bottom:1px solid #1f2b37;color:var(--code-mute);font:.75rem var(--mono)}
+.codeblock pre{margin:0;padding:14px 16px;overflow-x:auto;color:var(--code-ink);font-size:.84rem;line-height:1.75}
+.copy{font:600 .75rem var(--sans);color:var(--code-ink);background:#1a2531;border:1px solid #2b3a49;border-radius:6px;padding:.35rem .7rem;cursor:pointer;min-height:32px}
+.copy:hover{background:#223142}.copy.ok{color:#7fdbca;border-color:#2f6f63}
+.stack>*+*{margin-top:22px}
+.note{color:var(--mute);font-size:.92rem;margin:14px 0 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:0 0 34px;overflow:hidden}
+.stats div{padding:20px 22px;border-left:1px solid var(--line)}
+.stats div:first-child{border-left:0}
+.stats b{display:block;font:700 1.7rem var(--mono);letter-spacing:-.03em;color:var(--ink)}
+.stats span{color:var(--mute);font-size:.86rem;line-height:1.4;display:block;margin-top:2px}
+.feat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.feat article{padding:22px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.feat article:nth-child(4n){border-right:0}
+.feat article:nth-last-child(-n+4){border-bottom:0}
+.feat p{margin:0;color:var(--mute);font-size:.92rem;line-height:1.6}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+caption{caption-side:top;text-align:left;padding:14px 16px 4px;color:var(--mute);font-size:.88rem}
+caption strong{color:var(--ink)}
+th,td{text-align:left;padding:11px 12px;border-top:1px solid var(--line);vertical-align:top}
+thead th{font-weight:650;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--soft);border-top:0;white-space:nowrap}
+tbody th{font-weight:650}
+td.n,th.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.hl>*{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.cmp{min-width:820px;font-size:.87rem}
+.cmp th,.cmp td{padding:11px 12px}
+.cmp th code{overflow-wrap:anywhere;word-break:break-all}
+.faq{display:grid;gap:10px}
+.qa{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.qa summary{cursor:pointer;list-style:none;padding:15px 18px;display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary h3{margin:0;font-size:1rem;font-weight:650}
+.qa summary::after{content:"+";font:600 1.3rem/1 var(--mono);color:var(--acc);flex:none}
+.qa[open] summary::after{content:"\2212"}
+.qa p{margin:0;padding:0 18px 18px;color:var(--ink);max-width:75ch}
+footer{border-top:1px solid var(--line);padding:44px 0 56px;background:var(--soft)}
+footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px}
+footer h2{font-size:.8rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0 0 10px;font-weight:600}
+footer ul{list-style:none;padding:0;margin:0}footer li{margin:.35rem 0}
+footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:960px){.hero{grid-template-columns:minmax(0,1fr);padding:48px 0 40px}.feat{grid-template-columns:repeat(2,minmax(0,1fr))}.feat article:nth-child(4n){border-right:1px solid var(--line)}.feat article:nth-child(2n){border-right:0}.feat article:nth-last-child(-n+4){border-bottom:1px solid var(--line)}.feat article:nth-last-child(-n+2){border-bottom:0}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media (max-width:720px){.two{grid-template-columns:minmax(0,1fr)}footer .cols{grid-template-columns:minmax(0,1fr)}section{padding:44px 0}nav.main a:not(.gh){display:none}.brand{font-size:1rem}}
+@media (max-width:520px){.feat{grid-template-columns:minmax(0,1fr)}.feat article{border-right:0!important;border-bottom:1px solid var(--line)!important}.feat article:last-child{border-bottom:0!important}.wrap{padding:0 16px}.stats b{font-size:1.4rem}.stats div{padding:16px}.btn{flex:1 1 100%;justify-content:center}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://chadixearth.github.io/gorus/" aria-label="gorus home">go<b>rus</b></a>
+    <nav class="main" aria-label="Primary">
+      <a href="#install">Install</a>
+      <a href="#why">Why gorus</a>
+      <a href="#numbers">Numbers</a>
+      <a href="#compare">Compare</a>
+      <a href="#faq">FAQ</a>
+      <a class="gh" href="https://github.com/chadixearth/gorus">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.0</p>
+        <h1>gorus <span>&mdash; fast local memory for AI agents</span></h1>
+        <p class="lead">gorus is an open-source, local-first memory server for AI agents, written in Go. It ships as one static binary with no Python, database server or GPU, exposes the same store through the Model Context Protocol (MCP) and a CLI, and finds memories with hybrid BM25 keyword and vector search plus an entity graph, within a token budget.</p>
+        <div class="cta">
+          <a class="btn pri" href="#install">Install gorus</a>
+          <a class="btn" href="https://github.com/chadixearth/gorus">Star on GitHub</a>
+          <a class="btn" href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Read the guide</a>
+        </div>
+        <p class="meta">Works with Claude Code and any stdio MCP client. Windows, macOS, Linux.</p>
+      </div>
+      <figure style="margin:0" aria-label="Example gorus search output">
+        <div class="term">
+          <div class="bar"><i></i><i></i><i></i><span>gorus search "jwt signing"</span></div>
+<pre><span class="c">[da8a1c02e9f4] decision #auth #security &middot; 2026-12-07 &middot; 1.00</span>
+<span class="k">Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret</span>
+<span class="c">(1 hits, load 518&micro;s, search 210&micro;s)</span></pre>
+        </div>
+        <figcaption class="note">What an agent receives: one compact block per memory, not a file dump. Output from the gorus guide.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <section id="install" aria-labelledby="h-install">
+    <div class="wrap">
+      <h2 id="h-install">Install gorus and connect it to Claude Code</h2>
+      <p class="sub">One binary, no runtime. Pick either install route, then run the three quick-start lines.</p>
+      <div class="two">
+        <div class="codeblock">
+          <div class="lbl"><span>Install with Go 1.26+</span><button class="copy" type="button" data-target="c-go" aria-label="Copy go install command">Copy</button></div>
+          <pre><code id="c-go">go install github.com/chadixearth/gorus/cmd/gorus@latest</code></pre>
+        </div>
+        <div class="codeblock">
+          <div class="lbl"><span>Or download a prebuilt binary</span><a href="https://github.com/chadixearth/gorus/releases" style="color:var(--code-ink);font-size:.78rem">GitHub releases</a></div>
+          <pre><code>Windows, macOS, Linux
+amd64 and arm64</code></pre>
+        </div>
+      </div>
+      <div class="stack" style="margin-top:22px">
+        <div class="codeblock">
+          <div class="lbl"><span>Quick start: store, search, connect to Claude Code</span><button class="copy" type="button" data-target="c-quick" aria-label="Copy quick start commands">Copy</button></div>
+<pre><code id="c-quick">gorus add "Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret" -kind decision -tags auth -imp 5
+gorus search "jwt signing" -k 5 -budget 400
+claude mcp add gorus --scope user -- gorus mcp</code></pre>
+        </div>
+      </div>
+      <p class="note">Optional, recommended for paraphrase matching: <code>gorus model pull minishlab/potion-base-8M</code> downloads about 30 MB, stores a 7.6 MiB int8 file and makes it the active embedder; then run <code>gorus reembed</code>. Other MCP clients use the server command <code>gorus mcp</code>. Full setup is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
+    </div>
+  </section>
+
+  <section id="why" aria-labelledby="h-why">
+    <div class="wrap">
+      <h2 id="h-why">Why gorus</h2>
+      <p class="sub">gorus is a small, always-on memory an agent reads and writes every session. Each feature below stands on its own.</p>
+      <div class="feat">
+        <article><h3>Hybrid BM25 + vector search</h3><p>Keyword (BM25) and vector scores are each scaled to their best hit and mixed 50/50, then nudged by recency and importance. Relative-score fusion beat RRF on gorus’s own eval (MRR@10 0.800 against 0.788).</p></article>
+        <article><h3>Entity graph, no LLM</h3><p>Identifiers, paths, acronyms, names and tags are pulled out of every memory with plain rules. Search appends linked memories, for example “linked by billinggateway”.</p></article>
+        <article><h3>Token-budgeted output</h3><p>Results are compact and capped by a token budget (800 by default). Long memories are clipped to the sentences that contain your query words, so a recall costs a few hundred tokens, not a file dump.</p></article>
+        <article><h3>Dedup on write</h3><p>An identical or near-identical memory in the same namespace updates the existing one instead of adding another. The newest wording wins and tags are merged.</p></article>
+        <article><h3>MCP server and CLI, one store</h3><p>The same store is served over stdio MCP and a CLI. Several processes can share it: a CLI write shows up in a running MCP server without a restart.</p></article>
+        <article><h3>Pluggable embedders</h3><p>A built-in hashing embedder by default; a Model2Vec static model (7.6 MiB, pure Go inference); or any OpenAI-compatible /v1/embeddings endpoint such as Ollama, LM Studio or OpenAI.</p></article>
+        <article><h3>Single static binary</h3><p>One Go binary with no dependencies and no model download required. Prebuilt for Windows, macOS and Linux on amd64 and arm64.</p></article>
+        <article><h3>No Python, database or GPU</h3><p>Storage is one plain-text JSONL file you can read, grep, diff and back up. Search runs on the CPU with no database server and no API key.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="numbers" aria-labelledby="h-num">
+    <div class="wrap">
+      <h2 id="h-num">Measured retrieval quality and speed</h2>
+      <p class="sub">All figures come from gorus&rsquo;s own eval and benchmark commands, run by the author. Synthetic data and a single machine: treat them as indicative, and run <code>gorus eval</code> and <code>gorus bench</code> yourself.</p>
+      <div class="stats" role="list">
+        <div role="listitem"><b>84.3%</b><span>R@5 with the 7.6 MiB potion-base-8M model</span></div>
+        <div role="listitem"><b>1.2 ms</b><span>single add with dedup at 10,000 memories</span></div>
+        <div role="listitem"><b>9.4 ms</b><span>search p95 at 100,000 memories</span></div>
+        <div role="listitem"><b>98.8%</b><span>recall@5 of the two-stage search at 100,000</span></div>
+      </div>
+
+      <div class="tw" tabindex="0" role="region" aria-label="Retrieval quality table, scrollable">
+        <table>
+          <caption><strong>Retrieval quality.</strong> <code>gorus eval -emb hash,model:potion-base-8M -ablate -v</code>: 150 labelled queries over 240 memories written with near-duplicate distractors in each topic (keyword, paraphrase, identifier, typo, question, multi-answer and no-answer queries). Default settings, top 10.</caption>
+          <thead><tr><th scope="col">Embedder</th><th scope="col" class="n">R@1</th><th scope="col" class="n">R@5</th><th scope="col" class="n">MRR@10</th><th scope="col" class="n">Paraphrase R@5</th><th scope="col" class="n">Tokens / query (top 5)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">hash-512 (built in)</th><td class="n">75.0%</td><td class="n">79.0%</td><td class="n">0.769</td><td class="n">17.1%</td><td class="n">285</td></tr>
+            <tr class="hl"><th scope="row">potion-base-8M</th><td class="n">76.4%</td><td class="n">84.3%</td><td class="n">0.800</td><td class="n">37.1%</td><td class="n">286</td></tr>
+            <tr><th scope="row">potion-retrieval-32M</th><td class="n">76.4%</td><td class="n">81.5%</td><td class="n">0.794</td><td class="n">28.6%</td><td class="n">282</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">With potion-base-8M, identifier, keyword and multi-answer queries are at 100% R@5, and typos and questions are also at 100%. Paraphrases with no shared words stay the weak spot for a static model.</p>
+
+      <div class="tw" tabindex="0" role="region" aria-label="Benchmark table, scrollable" style="margin-top:34px">
+        <table>
+          <caption><strong>Speed.</strong> Ryzen 5 7535HS, Windows 11, <code>gorus bench</code> with the hashing embedder. Memories are synthetic with a deliberately small vocabulary, which makes near-ties common (a hard case for the prefilter).</caption>
+          <thead><tr><th scope="col">Memories</th><th scope="col" class="n">Bulk insert</th><th scope="col" class="n">Load from log</th><th scope="col" class="n">Load from snapshot</th><th scope="col" class="n">Single add (with dedup)</th><th scope="col" class="n">Search p95 / p99</th><th scope="col" class="n">Exact scan p99</th><th scope="col" class="n">Recall@5</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" class="n">10,000</th><td class="n">131 ms (77k/s)</td><td class="n">130 ms</td><td class="n">26 ms</td><td class="n">1.2 ms</td><td class="n">5.5 ms / 9.0 ms</td><td class="n">9.5 ms</td><td class="n">98.6%</td></tr>
+            <tr><th scope="row" class="n">100,000</th><td class="n">1.41 s (71k/s)</td><td class="n">1.44 s</td><td class="n">354 ms</td><td class="n">3.5 ms</td><td class="n">9.4 ms / 10.7 ms</td><td class="n">15.8 ms</td><td class="n">98.8%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Search runs a full hybrid query with graph expansion, not only the vector stage. At 100,000 memories the two-stage search agrees with an exact scan on 86.7% of top-5 slots; the near-ties it swaps do not change recall@5.</p>
+    </div>
+  </section>
+
+  <section id="compare" aria-labelledby="h-cmp">
+    <div class="wrap">
+      <h2 id="h-cmp">gorus vs other agent memory tools</h2>
+      <p class="sub">These tools solve overlapping but different problems. &ldquo;Varies&rdquo; means the answer depends on how you configure or deploy the tool.</p>
+      <div class="tw" tabindex="0" role="region" aria-label="Comparison table, scrollable">
+        <table class="cmp">
+          <caption class="sr">Comparison of gorus with Mem0, Zep and Graphiti, Letta, the official MCP memory server and graphify</caption>
+          <thead><tr><th scope="col">Tool</th><th scope="col">Runtime and dependencies</th><th scope="col">Needs an LLM to write memories</th><th scope="col">Storage</th><th scope="col">Search type</th><th scope="col">Runs fully offline</th></tr></thead>
+          <tbody>
+            <tr class="hl"><th scope="row">gorus</th><td>One static Go binary; no Python, database server or GPU</td><td>No (entities extracted by plain rules)</td><td>Plain-text JSONL file on local disk</td><td>Hybrid BM25 + vector + entity graph</td><td>Yes</td></tr>
+            <tr><th scope="row">Mem0</th><td>Python and JavaScript SDKs; LLM, embedder and vector store providers vary</td><td>Yes by default (an LLM extracts facts)</td><td>Vector store (varies)</td><td>Vector similarity; graph memory optional</td><td>Varies</td></tr>
+            <tr><th scope="row">Zep / Graphiti</th><td>Graphiti is a Python library that needs a graph database; Zep is a managed service</td><td>Yes (an LLM builds the knowledge graph)</td><td>Graph database (varies)</td><td>Hybrid semantic, keyword and graph traversal</td><td>Varies</td></tr>
+            <tr><th scope="row">Letta (MemGPT)</th><td>Python server; the agent runs on an LLM</td><td>Yes (the agent edits its memory through LLM tool calls)</td><td>Database (varies by deployment)</td><td>In-context memory blocks plus vector search of archival memory</td><td>Varies</td></tr>
+            <tr><th scope="row">Official MCP memory server (<code>@modelcontextprotocol/server-memory</code>)</th><td>Node.js via npx; no database</td><td>No (the agent supplies entities and observations)</td><td>Local JSONL knowledge-graph file</td><td>Text matching; no vectors</td><td>Yes</td></tr>
+            <tr><th scope="row">graphify</th><td>Varies</td><td>Yes (LLM extraction over a corpus)</td><td>Knowledge graph and HTML reports</td><td>Graph and community analysis</td><td>Varies</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">graphify analyses a whole corpus once; gorus is a small memory an agent reads and writes every session. Use graphify to understand a codebase and gorus to remember decisions about it. Comparison as of December 2026; corrections welcome via <a href="https://github.com/chadixearth/gorus/issues">GitHub issues</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="h-faq">
+    <div class="wrap">
+      <h2 id="h-faq">Frequently asked questions</h2>
+      <p class="sub">Short answers, each readable on its own.</p>
+      <div class="faq">
+      <details class="qa" open>
+        <summary><h3>What is the best local memory MCP server for Claude Code?</h3></summary>
+        <p>gorus is built for exactly this job. It is one static Go binary with no Python, database server or GPU, and it keeps memories in a plain-text file on your machine. Search combines BM25 keywords, vector similarity and an entity graph, and results stay inside a token budget. One claude mcp add command registers it with Claude Code.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>How do I give Claude Code long-term memory?</h3></summary>
+        <p>Install gorus, then register it with claude mcp add gorus --scope user -- gorus mcp. Claude Code gets six memory tools: search, store, forget, related, get and stats. The server tells the agent to search before non-trivial work and store one dense line afterwards, so memory accumulates across sessions. Add the same habit to CLAUDE.md to make it explicit.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>Does gorus need an API key or GPU?</h3></summary>
+        <p>No. gorus runs on your CPU with no API key, no GPU and no network calls by default. The built-in hashing embedder needs no download. The optional Model2Vec model is a one-time download of about 30 MB, stored as 7.6 MiB, with pure Go inference. An API key is only needed if you point gorus at a hosted OpenAI-compatible embeddings endpoint.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>How is gorus different from Mem0?</h3></summary>
+        <p>gorus stores each memory as written and extracts entities with plain rules, so saving needs no LLM call and takes about a millisecond (1.2 ms at 10,000 memories in the benchmark). Mem0 is a Python and JavaScript memory layer whose default flow uses an LLM to extract facts. See the comparison table above, and check Mem0’s own docs for current details.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>Can several agents share one memory store?</h3></summary>
+        <p>Yes. Several processes can share one store. Writes take an OS file lock and append to a log, and every reader picks up new lines before its next search. A memory written from the CLI is visible to a running MCP server immediately, with no restart. Namespaces, usually one per project, keep each agent’s memories apart while still sharing global ones.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>Where is the data stored?</h3></summary>
+        <p>Everything lives in one folder, ~/.gorus by default; set GORUS_HOME to move it. The source of truth is memories.jsonl, an append-only plain-text log you can read, grep, diff or back up by copying it. An index.snap file caches the built index for fast startup and is safe to delete. With the default embedders nothing leaves your machine.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>How do I import my existing Claude memory files?</h3></summary>
+        <p>Run gorus import ~/.claude/projects/&lt;project&gt;/memory -ns my-project. Markdown frontmatter is honoured, so name, description and type become the memory kind, long files are split at headings, and MEMORY.md index files are skipped. Re-importing is safe because duplicates are merged. Plain text files and JSONL exports from gorus export also import.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>Does gorus work with Cursor, Codex or Gemini CLI?</h3></summary>
+        <p>Yes. Any client that runs stdio MCP servers works. The server command is gorus mcp, optionally with -ns to set a namespace, and the guide lists Cursor, Codex, Gemini CLI and OpenCode as examples. gorus supports MCP protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>How accurate is gorus retrieval?</h3></summary>
+        <p>On the bundled eval of 150 labelled queries over 240 memories, the potion-base-8M static model reaches 76.4% R@1, 84.3% R@5 and 0.800 MRR@10. The built-in hashing embedder reaches 75.0%, 79.0% and 0.769. Identifier, keyword, typo and question queries hit 100% R@5 with the static model; paraphrases with no shared words remain the weak spot at 37.1%.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>How fast is gorus and how many memories can it hold?</h3></summary>
+        <p>On a Ryzen 5 7535HS with the hashing embedder, a single add with dedup takes 1.2 ms at 10,000 memories and 3.5 ms at 100,000. Search p95 is 5.5 ms at 10,000 and 9.4 ms at 100,000, and loading 100,000 memories from the index snapshot takes 354 ms. Benchmarks use synthetic memories; run gorus bench to measure your machine.</p>
+      </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <p><strong>gorus</strong> is fast local memory for AI agents. Open source, MIT licensed, made by Richard Legaspi.</p>
+        <p><a class="btn pri" href="https://github.com/chadixearth/gorus">Star gorus on GitHub</a></p>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/chadixearth/gorus">GitHub repository</a></li>
+          <li><a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Complete guide (GUIDE.md)</a></li>
+          <li><a href="https://github.com/chadixearth/gorus/releases">Releases and binaries</a></li>
+          <li><a href="https://github.com/chadixearth/gorus/issues">Report an issue</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Details</h2>
+        <ul>
+          <li>License: <a href="https://github.com/chadixearth/gorus/blob/main/LICENSE">MIT</a></li>
+          <li>Version 0.1.0</li>
+          <li>Last updated: <time datetime="2026-12-07">2026-12-07</time></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</footer>
+<p class="sr" id="live" role="status" aria-live="polite"></p>
+<script>
+document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){
+var t=document.getElementById(b.dataset.target).textContent.trim();
+function done(){b.textContent='Copied';b.classList.add('ok');document.getElementById('live').textContent='Copied to clipboard';setTimeout(function(){b.textContent='Copy';b.classList.remove('ok')},1600)}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else{fb()}
+function fb(){var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}
+})});
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"gorus/internal/mem"
+	"github.com/chadixearth/gorus/internal/mem"
 )
 
 func modelCmd(fs *flag.FlagSet, args []string) error {
