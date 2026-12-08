@@ -17,14 +17,17 @@ import (
 // The snapshot is a cache of the built index, so a load does not re-tokenize
 // and re-embed every memory. It records the log offset it covers and the
 // CRC-32C of log[0:offset]; it is used only if the log still starts with
-// exactly those bytes, and the log tail after it is replayed as usual. A
-// stale, foreign or corrupt snapshot is ignored, never trusted.
+// exactly those bytes, and the log tail after it is replayed as usual. The
+// file ends with the CRC-32C of everything before it, so a damaged snapshot
+// is detected too. A stale, foreign or corrupt snapshot is ignored, never
+// trusted.
 
 const (
 	snapName     = "index.snap"
 	snapMagic    = "GORUSIX1"
 	snapTrailer  = "END!"
-	indexVersion = 3 // bump when tokenization or index layout changes
+	snapTail     = 4 + len(snapTrailer) // CRC-32C of the body, then the trailer
+	indexVersion = 4                    // bump when tokenization or index layout changes
 )
 
 func (s *Store) snapSig() string {
@@ -47,17 +50,28 @@ type br struct {
 	p int
 }
 
-func (r *br) raw(n int) []byte { x := r.b[r.p : r.p+n]; r.p += n; return x }
-func (r *br) u16() uint16      { return binary.LittleEndian.Uint16(r.raw(2)) }
-func (r *br) u32() uint32      { return binary.LittleEndian.Uint32(r.raw(4)) }
-func (r *br) u64() uint64      { return binary.LittleEndian.Uint64(r.raw(8)) }
-func (r *br) f32() float32     { return math.Float32frombits(r.u32()) }
-func (r *br) str() string      { return string(r.raw(int(r.u32()))) }
+// raw panics when the data ends early; callers recover and report a damaged
+// file. The check is against len, not cap: os.ReadFile returns spare capacity,
+// and a plain slice expression would read zeros out of it without complaint.
+func (r *br) raw(n int) []byte {
+	if n < 0 || n > len(r.b)-r.p {
+		panic("read past the end of the data")
+	}
+	x := r.b[r.p : r.p+n]
+	r.p += n
+	return x
+}
+
+func (r *br) u16() uint16  { return binary.LittleEndian.Uint16(r.raw(2)) }
+func (r *br) u32() uint32  { return binary.LittleEndian.Uint32(r.raw(4)) }
+func (r *br) u64() uint64  { return binary.LittleEndian.Uint64(r.raw(8)) }
+func (r *br) f32() float32 { return math.Float32frombits(r.u32()) }
+func (r *br) str() string  { return string(r.raw(int(r.u32()))) }
 
 func (s *Store) saveSnapshot() error {
 	final := filepath.Join(s.Dir, snapName)
 	tmp := final + "." + newID() + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // it holds every memory, like the log
 	if err != nil {
 		return err
 	}
@@ -68,7 +82,8 @@ func (s *Store) saveSnapshot() error {
 			os.Remove(tmp)
 		}
 	}()
-	w := &bw{w: bufio.NewWriterSize(f, 1<<20)}
+	sum := crc32.New(castagnoli)
+	w := &bw{w: bufio.NewWriterSize(io.MultiWriter(f, sum), 1<<20)}
 
 	newSlot := make([]int32, len(s.docs))
 	var live []*doc
@@ -164,6 +179,10 @@ func (s *Store) saveSnapshot() error {
 			}
 		}
 	}
+	if err := w.w.Flush(); err != nil { // the whole body has now passed through sum
+		return err
+	}
+	w.u32(sum.Sum32())
 	w.w.WriteString(snapTrailer)
 	if err := w.w.Flush(); err != nil {
 		return err
@@ -171,13 +190,7 @@ func (s *Store) saveSnapshot() error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	for i := 0; ; i++ {
-		if err = os.Rename(tmp, final); err == nil || i == 20 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if err != nil {
+	if err := rename(tmp, final, 20, 5*time.Millisecond); err != nil {
 		return err
 	}
 	ok = true
@@ -206,10 +219,14 @@ func (s *Store) loadSnapshot() (err error) {
 	if string(data[len(data)-len(snapTrailer):]) != snapTrailer {
 		return errors.New("truncated snapshot")
 	}
+	r.b = data[:len(data)-snapTail]
+	if crc32.Checksum(r.b, castagnoli) != binary.LittleEndian.Uint32(data[len(r.b):]) {
+		return errors.New("damaged snapshot")
+	}
 	off, crc := int64(r.u64()), r.u32()
 	lines, bad, n, dim := int(r.u32()), int(r.u32()), int(r.u32()), int(r.u32())
 
-	fi, err := os.Stat(s.path)
+	fi, err := statFile(s.path)
 	if err != nil || fi.Size() < off {
 		return errSnapStale
 	}
@@ -298,7 +315,7 @@ func (s *Store) loadSnapshot() (err error) {
 		}
 		s.entSlots[id], s.entDF[id] = slots, int32(np)
 	}
-	if string(r.raw(len(snapTrailer))) != snapTrailer {
+	if r.p != len(r.b) {
 		return errors.New("snapshot layout mismatch")
 	}
 	s.offset, s.crc, s.lines, s.bad, s.fi = off, crc, lines, bad, fi

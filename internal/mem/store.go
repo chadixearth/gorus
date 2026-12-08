@@ -124,9 +124,17 @@ type Store struct {
 	Snapshot string // how the index was loaded: "snapshot", "log"
 }
 
-const logName = "memories.jsonl"
+const (
+	logName = "memories.jsonl"
+	// UnreadableFile receives the log lines that could not be read, when a
+	// compaction drops them from the log.
+	UnreadableFile = "unreadable-lines.txt"
+)
 
-var castagnoli = crc32.MakeTable(crc32.Castagnoli)
+var (
+	castagnoli = crc32.MakeTable(crc32.Castagnoli)
+	utf8BOM    = []byte{0xEF, 0xBB, 0xBF}
+)
 
 func Open(dir string, emb Embedder) (*Store, error) { return OpenWith(dir, emb, DefaultOptions()) }
 
@@ -182,14 +190,55 @@ func (s *Store) load() error {
 	return nil
 }
 
+// statFile is os.Stat that also reads the file's identity now. On Windows
+// os.Stat leaves that to the first os.SameFile call, which looks the path up
+// again: a log replaced in between would be compared with itself.
+func statFile(path string) (os.FileInfo, error) {
+	fi, err := os.Stat(path)
+	if err == nil {
+		_ = os.SameFile(fi, fi)
+	}
+	return fi, err
+}
+
+// logLines calls fn for each non-empty line of data, trimmed. atStart says
+// data begins at the start of the file, where an editor may have left a byte
+// order mark.
+func logLines(data []byte, atStart bool, fn func(line []byte)) {
+	for len(data) > 0 {
+		line := data
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			line, data = data[:i], data[i+1:]
+		} else {
+			data = nil
+		}
+		line = bytes.TrimSpace(line)
+		if atStart {
+			line, atStart = bytes.TrimPrefix(line, utf8BOM), false
+		}
+		if len(line) > 0 {
+			fn(line)
+		}
+	}
+}
+
+// parseRecord decodes one log line; ok is false if it is not a usable record.
+func parseRecord(line []byte) (r record, ok bool) {
+	if json.Unmarshal(line, &r) != nil || (r.Memory == nil && r.Del == "") || (r.Memory != nil && r.Memory.ID == "") {
+		return record{}, false
+	}
+	return r, true
+}
+
 // refresh tails the log from the last offset. A replaced or truncated file
 // (compaction by another process) triggers a full reload.
 func (s *Store) refresh() error {
-	fi, err := os.Stat(s.path)
+	fi, err := statFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		if s.offset > 0 {
 			s.reset()
 		}
+		s.fi = nil
 		return nil
 	}
 	if err != nil {
@@ -221,20 +270,13 @@ func (s *Store) refresh() error {
 	data = data[:end+1]
 	s.crc = crc32.Update(s.crc, castagnoli, data)
 	var recs []record
-	for len(data) > 0 {
-		i := bytes.IndexByte(data, '\n')
-		line := bytes.TrimSpace(data[:i])
-		data = data[i+1:]
-		if len(line) == 0 {
-			continue
-		}
-		var r record
-		if err := json.Unmarshal(line, &r); err != nil || (r.Memory == nil && r.Del == "") || (r.Memory != nil && r.Memory.ID == "") {
+	logLines(data, s.offset == 0, func(line []byte) {
+		if r, ok := parseRecord(line); ok {
+			recs = append(recs, r)
+		} else {
 			s.bad++
-			continue
 		}
-		recs = append(recs, r)
-	}
+	})
 	s.applyAll(recs)
 	s.offset += int64(end + 1)
 	return nil
@@ -473,6 +515,29 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
+// freshID returns an id no memory has: a repeated id would replace that
+// memory instead of adding one.
+func (s *Store) freshID(taken map[string]bool) string {
+	for {
+		id := newID()
+		if _, ok := s.byID[id]; !ok && !taken[id] {
+			return id
+		}
+	}
+}
+
+// rename replaces to with from, retrying for a moment: on Windows the target
+// cannot be replaced while another process has it open.
+func rename(from, to string, tries int, wait time.Duration) error {
+	for i := 0; ; i++ {
+		err := os.Rename(from, to)
+		if err == nil || i == tries {
+			return err
+		}
+		time.Sleep(wait)
+	}
+}
+
 // lock serialises writers across processes with an OS file lock
 // (LockFileEx / flock) on a lock file that is never deleted.
 func (s *Store) lock() (func(), error) {
@@ -518,6 +583,12 @@ func (s *Store) writeLocked(recs []record, data []byte) error {
 	if err := s.refresh(); err != nil {
 		return err
 	}
+	// Bytes after the last newline were left by a writer that died mid-line
+	// (nobody else is writing: we hold the lock). End that line first, or our
+	// first record would be glued to it and lost with it.
+	if s.fi != nil && s.fi.Size() > s.offset {
+		data = append([]byte{'\n'}, data...)
+	}
 	f, err := os.OpenFile(s.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -529,7 +600,7 @@ func (s *Store) writeLocked(recs []record, data []byte) error {
 	if err != nil {
 		return err
 	}
-	fi, err := os.Stat(s.path)
+	fi, err := statFile(s.path)
 	if err == nil && fi.Size() == s.offset+int64(len(data)) && (s.fi == nil || os.SameFile(s.fi, fi)) {
 		s.applyAll(recs)
 		s.offset, s.fi = fi.Size(), fi
@@ -596,6 +667,10 @@ func merge(m *Memory, old *Memory, now int64) {
 // Add stores one memory. With dedup, a memory that is identical or nearly
 // identical to an existing one in the same namespace updates that memory
 // (newest wording wins, tags are merged) instead of adding a duplicate.
+//
+// With an ID (or a unique prefix of one) it updates that memory: the text is
+// replaced and every field left empty keeps its value. An ID that names no
+// memory, or more than one, is an error.
 func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -611,22 +686,28 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 	var res AddResult
 	var vec []float32
 	if m.ID != "" {
-		if slot, err := s.resolve(m.ID); err == nil {
-			old := s.docs[slot].m
-			m.ID, m.Created, m.Updated = old.ID, old.Created, now
-			if m.Kind == "" {
-				m.Kind = old.Kind
-			}
-			if len(m.Tags) == 0 {
-				m.Tags = old.Tags
-			}
-			if m.Importance == 0 {
-				m.Importance = old.Importance
-			}
-			res.Updated = true
-		} else {
-			m.Created = now
+		slot, err := s.resolve(m.ID)
+		if err != nil {
+			return AddResult{}, err
 		}
+		old := s.docs[slot].m
+		m.ID, m.Created, m.Updated = old.ID, old.Created, now
+		if m.NS == "" {
+			m.NS = old.NS
+		}
+		if m.Kind == "" {
+			m.Kind = old.Kind
+		}
+		if len(m.Tags) == 0 {
+			m.Tags = old.Tags
+		}
+		if m.Importance == 0 {
+			m.Importance = old.Importance
+		}
+		if m.Source == "" {
+			m.Source = old.Source
+		}
+		res.Updated = true
 	} else {
 		m.Created = now
 		if dedup {
@@ -647,7 +728,7 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 			}
 		}
 		if m.ID == "" {
-			m.ID = newID()
+			m.ID = s.freshID(nil)
 		}
 	}
 	if !s.emb.Local() {
@@ -665,7 +746,9 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 }
 
 // AddBatch stores many memories with one write. Exact duplicates (against the
-// store and within the batch) are skipped.
+// store and within the batch) are skipped. A memory that carries the ID of a
+// stored one (an export being imported back) replaces it, unless the stored
+// one was touched more recently.
 func (s *Store) AddBatch(ms []Memory) (added, skipped int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -674,6 +757,7 @@ func (s *Store) AddBatch(ms []Memory) (added, skipped int, err error) {
 	}
 	now := time.Now().Unix()
 	seen := map[uint64]bool{}
+	ids := map[string]bool{}
 	var out []*Memory
 	for _, in := range ms {
 		m := in
@@ -687,13 +771,18 @@ func (s *Store) AddBatch(ms []Memory) (added, skipped int, err error) {
 			skipped++
 			continue
 		}
-		seen[h] = true
-		if m.ID == "" {
-			m.ID = newID()
-		}
 		if m.Created == 0 {
 			m.Created = now
 		}
+		if slot, ok := s.byID[m.ID]; ok && lastTouch(s.docs[slot].m) > lastTouch(&m) {
+			skipped++
+			continue
+		}
+		seen[h] = true
+		if m.ID == "" {
+			m.ID = s.freshID(ids)
+		}
+		ids[m.ID] = true
 		out = append(out, &m)
 	}
 	if len(out) == 0 {
@@ -845,52 +934,28 @@ func (s *Store) compactLocked() error {
 	if err := s.refresh(); err != nil { // pick up anything written before we took the lock
 		return err
 	}
-	tmp := s.path + ".tmp"
-	f, err := os.Create(tmp)
-	if err != nil {
+	if err := s.resync(); err != nil {
 		return err
 	}
-	crc := crc32.New(castagnoli)
-	w := bufio.NewWriterSize(io.MultiWriter(f, crc), 1<<16)
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	lines := 0
-	for _, d := range s.liveSorted() {
-		m := *d.m
-		if !s.emb.Local() && d.vi >= 0 {
-			m.Vec, m.Model = encodeVec(s.docVector(d)), s.emb.Name()
-		}
-		if err := enc.Encode(record{Memory: &m}); err != nil {
-			f.Close()
+	if s.bad > 0 || (s.fi != nil && s.fi.Size() > s.offset) {
+		if err := s.keepUnreadable(); err != nil {
 			return err
 		}
-		lines++
 	}
-	if err := w.Flush(); err != nil {
-		f.Close()
+	tmp := s.path + ".tmp"
+	sum, lines, err := s.writeLive(tmp)
+	if err == nil {
+		err = rename(tmp, s.path, 50, 10*time.Millisecond)
+	}
+	if err != nil {
+		os.Remove(tmp)
 		return err
 	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	for i := 0; ; i++ { // Windows: a reader may hold the file for a moment
-		if err = os.Rename(tmp, s.path); err == nil || i == 50 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	fi, err := statFile(s.path)
 	if err != nil {
 		return err
 	}
-	fi, err := os.Stat(s.path)
-	if err != nil {
-		return err
-	}
-	s.offset, s.fi, s.crc, s.lines = fi.Size(), fi, crc.Sum32(), lines
+	s.offset, s.fi, s.crc, s.lines, s.bad = fi.Size(), fi, sum, lines, 0
 	if len(s.docs) > s.live {
 		s.rebuild()
 	}
@@ -902,12 +967,107 @@ func (s *Store) compactLocked() error {
 	return nil
 }
 
+// writeLive writes every live memory to path as a fresh log. It returns the
+// CRC-32C of what it wrote and the number of lines.
+func (s *Store) writeLive(path string) (sum uint32, lines int, err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, 0, err
+	}
+	crc := crc32.New(castagnoli)
+	w := bufio.NewWriterSize(io.MultiWriter(f, crc), 1<<16)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	for _, d := range s.liveSorted() {
+		m := *d.m
+		if !s.emb.Local() && d.vi >= 0 {
+			m.Vec, m.Model = encodeVec(s.docVector(d)), s.emb.Name()
+		}
+		if err = enc.Encode(record{Memory: &m}); err != nil {
+			break
+		}
+		lines++
+	}
+	if err == nil {
+		err = w.Flush()
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return crc.Sum32(), lines, err
+}
+
+// resync rebuilds the index from the log when the log no longer starts with
+// the bytes the index was built from. refresh notices a replaced or shortened
+// log by file identity and size, which a rewrite in place can get past; this
+// full check runs before the index is written back over the log.
+func (s *Store) resync() error {
+	if s.offset == 0 {
+		return nil
+	}
+	f, err := os.Open(s.path)
+	if err != nil {
+		return err
+	}
+	h := crc32.New(castagnoli)
+	_, err = io.CopyN(h, f, s.offset)
+	f.Close()
+	if err == nil && h.Sum32() == s.crc {
+		return nil
+	}
+	s.reset()
+	return s.refresh()
+}
+
+// keepUnreadable appends the log lines that are not usable records (a hand
+// edit gone wrong, a line cut short by a crash) to UnreadableFile. Compaction
+// rewrites the log from the index, so this is the only copy that survives it.
+func (s *Store) keepUnreadable() error {
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		return err
+	}
+	var kept []byte
+	logLines(data, true, func(line []byte) {
+		if _, ok := parseRecord(line); !ok {
+			kept = append(append(kept, line...), '\n')
+		}
+	})
+	if len(kept) == 0 {
+		return nil
+	}
+	f, err := os.OpenFile(filepath.Join(s.Dir, UnreadableFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(kept)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// Reload drops the in-memory index and rebuilds it from the log.
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reset()
+	s.scoreBuf, s.covBuf = nil, nil
+	return s.refresh()
+}
+
 // Reembed computes vectors for memories that have none for the current
 // embedder (after switching models), then compacts so they are persisted.
 func (s *Store) Reembed() (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.refresh(); err != nil {
+		return 0, err
+	}
+	if err := s.resync(); err != nil { // before the slow part, not after it
 		return 0, err
 	}
 	var todo []*doc

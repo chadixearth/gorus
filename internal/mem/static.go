@@ -174,7 +174,7 @@ var accentFold = func() map[rune]byte {
 }()
 
 // LoadStatic reads a model converted by ConvertModel2Vec.
-func LoadStatic(path string) (*StaticEmbedder, error) {
+func LoadStatic(path string) (se *StaticEmbedder, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -184,9 +184,22 @@ func LoadStatic(path string) (*StaticEmbedder, error) {
 	}
 	r := &br{b: data, p: len(modelMagic)}
 	e := &StaticEmbedder{name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), maxLen: 512}
+	if len(data) < len(modelMagic)+12 {
+		return nil, fmt.Errorf("%s is cut short", path)
+	}
 	e.dim = int(r.u32())
 	n := int(r.u32())
 	e.unk = int32(r.u32())
+	// the int8 table alone is n*dim bytes, so a header that promises more
+	// than the file holds is damaged: say so instead of running out of bounds
+	if e.dim <= 0 || n <= 0 || n > len(data)/e.dim {
+		return nil, fmt.Errorf("%s is damaged (%d tokens x %d dimensions in %d bytes)", path, n, e.dim, len(data))
+	}
+	defer func() {
+		if recover() != nil {
+			se, err = nil, fmt.Errorf("%s is cut short", path)
+		}
+	}()
 	e.vocab = make(map[string]int32, n)
 	for i := range n {
 		e.vocab[r.str()] = int32(i)
@@ -236,6 +249,10 @@ func ConvertModel2Vec(dir, out string) error {
 		return errors.New("model.safetensors is truncated")
 	}
 	hl := binary.LittleEndian.Uint64(st[:8])
+	if hl > uint64(len(st)-8) {
+		return errors.New("model.safetensors is truncated")
+	}
+	tensors := st[8+hl:]
 	var header map[string]json.RawMessage
 	if err := json.Unmarshal(st[8:8+hl], &header); err != nil {
 		return err
@@ -252,20 +269,23 @@ func ConvertModel2Vec(dir, out string) error {
 	if err := json.Unmarshal(raw, &emb); err != nil {
 		return err
 	}
-	if emb.Dtype != "F32" || len(emb.Shape) != 2 {
+	if emb.Dtype != "F32" || len(emb.Shape) != 2 || len(emb.Offsets) != 2 {
 		return fmt.Errorf("unsupported embeddings tensor %s %v", emb.Dtype, emb.Shape)
 	}
 	rows, dim := emb.Shape[0], emb.Shape[1]
-	body := st[8+hl+uint64(emb.Offsets[0]) : 8+hl+uint64(emb.Offsets[1])]
-	if len(body) != rows*dim*4 || len(tok.Model.Vocab) != rows {
+	lo, hi := emb.Offsets[0], emb.Offsets[1]
+	// rows is checked against the real vocabulary first, so rows*dim*4 cannot overflow
+	if len(tok.Model.Vocab) != rows || dim <= 0 || dim > 1<<16 || lo < 0 || hi < lo || hi > int64(len(tensors)) || hi-lo != int64(rows)*int64(dim)*4 {
 		return fmt.Errorf("vocab %d / tensor %v mismatch", len(tok.Model.Vocab), emb.Shape)
 	}
+	body := tensors[lo:hi]
 	words := make([]string, rows)
+	seen := make([]bool, rows)
 	for w, id := range tok.Model.Vocab {
-		if int(id) >= rows || words[id] != "" {
+		if id < 0 || int(id) >= rows || seen[id] {
 			return fmt.Errorf("bad vocab id %d", id)
 		}
-		words[id] = w
+		words[id], seen[id] = w, true
 	}
 	f, err := os.Create(out + ".tmp")
 	if err != nil {

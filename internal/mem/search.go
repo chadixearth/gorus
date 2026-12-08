@@ -37,6 +37,7 @@ const (
 	rrfNorm    = 2 / (rrfK + 1) // best possible RRF score (rank 1 in both lists)
 	rerankMin  = 256            // candidates the prefilter hands to the exact rerank...
 	rerankFrac = 100            // ...or 1% of the vectors, whichever is more (sign bits blur near-ties in big stores)
+	maxResults = 1000           // cap on K and Expand: a caller-supplied size must not overflow or exhaust memory
 )
 
 type scored struct {
@@ -434,6 +435,7 @@ func (s *Store) Search(q Query) ([]Hit, error) {
 	if q.K <= 0 {
 		q.K = 5
 	}
+	q.K, q.Expand = min(q.K, maxResults), max(0, min(q.Expand, maxResults))
 	for i := range q.Kinds {
 		q.Kinds[i] = strings.ToLower(q.Kinds[i])
 	}
@@ -516,8 +518,9 @@ func (s *Store) expand(res []scored, q *Query) []Hit {
 }
 
 // Related finds memories connected to one memory by shared entities and by
-// vector similarity.
-func (s *Store) Related(id string, k int) ([]Hit, error) {
+// vector similarity. ns limits the answer like Query.NS does: that namespace
+// plus global memories, or every namespace for "" and "*".
+func (s *Store) Related(id, ns string, k int) ([]Hit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.refresh(); err != nil {
@@ -530,11 +533,13 @@ func (s *Store) Related(id string, k int) ([]Hit, error) {
 	if k <= 0 {
 		k = 5
 	}
+	k = min(k, maxResults)
 	d := s.docs[slot]
+	q := Query{NS: ns}
 	pool := max(k*4, 40)
 	var vecRank []scored
 	if v := s.docVector(d); v != nil {
-		vecRank = s.vectorTop(v, pool, s.emb.MinSim(), func(o *doc) bool { return o != d })
+		vecRank = s.vectorTop(v, pool, s.emb.MinSim(), func(o *doc) bool { return o != d && s.matches(o, &q) })
 	}
 	ent := map[int32]float64{}
 	via := map[int32]uint32{}
@@ -546,7 +551,7 @@ func (s *Store) Related(id string, k int) ([]Hit, error) {
 		}
 		w := math.Log(1 + float64(s.live)/float64(df))
 		for _, o := range s.entSlots[e] {
-			if o == slot || !s.docs[o].alive {
+			if o == slot || !s.matches(s.docs[o], &q) {
 				continue
 			}
 			ent[o] += w

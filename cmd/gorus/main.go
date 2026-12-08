@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +20,19 @@ import (
 	"github.com/chadixearth/gorus/internal/mem"
 )
 
-const version = "0.1.0"
+// version is set by the release build (-ldflags "-X main.version=..."). A
+// "go install" or local build takes it from the module's build info instead,
+// so it cannot fall behind the tag.
+var version = "dev"
+
+func init() {
+	if version != "dev" {
+		return
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		version = strings.TrimPrefix(bi.Main.Version, "v")
+	}
+}
 
 const usage = `gorus - fast memory for AI agents
 
@@ -28,14 +41,14 @@ usage: gorus <command> [args] [flags]
   add <text|->        store a memory (-kind -tags a,b -imp 1-5 -ns -id <update> -src -no-dedup)
   search <query>      hybrid search (-k 5 -ns -kind -tags -budget 800 -max 700 -expand 2 -json)
   get <id>            show one memory (a 4+ char id prefix works)
-  related <id>        memories linked by shared entities or similar text (-k 5)
+  related <id>        memories linked by shared entities or similar text (-k 5 -ns)
   forget <id>...      delete memories
   list                newest first (-n 20 -ns -kind)
   import <path>...    import .md/.txt/.jsonl files or folders (-ns -kind -chunk 1200)
-  export              print all memories as JSONL
+  export              all memories as JSONL, to stdout or -o <file>
   stats               counts, index size, embedder
   compact             rewrite the log without superseded/deleted lines
-  reembed             compute vectors after switching embedders
+  reembed             compute missing vectors (needed after switching to an HTTP embedder)
   mcp                 run the MCP stdio server (-ns default namespace)
   bench               synthetic benchmark (-n 10000 -q 500)
   eval                retrieval quality on a labelled set (-data testdata/eval -emb a,b -ablate -v)
@@ -277,6 +290,7 @@ func run(cmd string, args []string) error {
 
 	case "related":
 		k := fs.Int("k", 5, "results")
+		ns := fs.String("ns", "", "namespace ('' = all)")
 		pos := parse(fs, args)
 		if len(pos) != 1 {
 			return fmt.Errorf("related needs one id")
@@ -285,7 +299,7 @@ func run(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		hits, err := st.Related(pos[0], *k)
+		hits, err := st.Related(pos[0], *ns, *k)
 		if err != nil {
 			return err
 		}
@@ -371,6 +385,10 @@ func run(cmd string, args []string) error {
 		return nil
 
 	case "export":
+		// -o exists because a shell redirect is not always byte-exact: Windows
+		// PowerShell 5.1 writes "gorus export > file" as UTF-16, re-encoded
+		// through the console code page.
+		out := fs.String("o", "", "write to this file instead of stdout")
 		parse(fs, args)
 		st, err := open()
 		if err != nil {
@@ -380,14 +398,33 @@ func run(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetEscapeHTML(false)
-		for _, m := range ms {
-			if err := enc.Encode(m); err != nil {
+		dst := os.Stdout
+		if *out != "" {
+			if dst, err = os.OpenFile(*out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600); err != nil {
 				return err
 			}
 		}
-		return nil
+		w := bufio.NewWriter(dst)
+		enc := json.NewEncoder(w)
+		enc.SetEscapeHTML(false)
+		for _, m := range ms {
+			if err = enc.Encode(m); err != nil {
+				break
+			}
+		}
+		if err == nil {
+			err = w.Flush()
+		}
+		if *out == "" {
+			return err
+		}
+		if cerr := dst.Close(); err == nil {
+			err = cerr
+		}
+		if err == nil {
+			fmt.Fprintf(os.Stderr, "exported %d memories to %s\n", len(ms), *out)
+		}
+		return err
 
 	case "stats":
 		parse(fs, args)
@@ -409,7 +446,7 @@ func run(cmd string, args []string) error {
 		printCounts("namespaces", s.Namespaces)
 		printCounts("kinds", s.Kinds)
 		if s.BadLines > 0 {
-			fmt.Printf("warning    %d unreadable log lines were skipped\n", s.BadLines)
+			fmt.Printf("warning    %d unreadable log lines were skipped (gorus compact moves them to %s)\n", s.BadLines, mem.UnreadableFile)
 		}
 		return nil
 
@@ -419,11 +456,18 @@ func run(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
+		stats, err := st.Stats()
+		if err != nil {
+			return err
+		}
 		before, after, err := st.Compact()
 		if err != nil {
 			return err
 		}
 		fmt.Printf("compacted %s -> %s\n", human(before), human(after))
+		if stats.BadLines > 0 {
+			fmt.Printf("kept %d unreadable lines in %s\n", stats.BadLines, filepath.Join(home(), mem.UnreadableFile))
+		}
 		return nil
 
 	case "reembed":
@@ -435,6 +479,10 @@ func run(cmd string, args []string) error {
 		n, err := st.Reembed()
 		if err != nil {
 			return err
+		}
+		if n == 0 {
+			fmt.Printf("nothing to do: every memory has a vector for %s (built-in and model embedders compute them on load)\n", st.Embedder().Name())
+			return nil
 		}
 		fmt.Printf("embedded %d memories with %s\n", n, st.Embedder().Name())
 		return nil

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -170,7 +171,7 @@ func TestGraphExpandAndRelated(t *testing.T) {
 	if !linked {
 		t.Errorf("graph expansion missed the BillingGateway neighbour: %+v", hits)
 	}
-	rel, _ := s.Related(a, 3)
+	rel, _ := s.Related(a, "", 3)
 	if len(rel) == 0 || !strings.Contains(rel[0].Via, "billinggateway") {
 		t.Errorf("Related(a) = %+v", rel)
 	}
@@ -208,9 +209,9 @@ func TestCrossProcessVisibilityAndCompact(t *testing.T) {
 
 func TestHTTPEmbedder(t *testing.T) {
 	hash := NewHash(64)
-	calls := 0
+	var calls atomic.Int32 // the handler runs on the server's goroutine
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
+		calls.Add(1)
 		if r.Header.Get("Authorization") != "Bearer k" {
 			http.Error(w, "no auth", 401)
 			return
@@ -239,10 +240,10 @@ func TestHTTPEmbedder(t *testing.T) {
 	if !strings.Contains(string(raw), `"model":"http:fake"`) {
 		t.Fatalf("vector not persisted: %s", raw)
 	}
-	before := calls
+	before := calls.Load()
 	s2, _ := Open(dir, emb)
-	if calls != before {
-		t.Errorf("reload re-embedded stored vectors (%d calls)", calls-before)
+	if calls.Load() != before {
+		t.Errorf("reload re-embedded stored vectors (%d calls)", calls.Load()-before)
 	}
 	hits, err := s2.Search(Query{Text: "http embedder vectors"})
 	if err != nil || len(hits) == 0 || hits[0].M.ID != id {

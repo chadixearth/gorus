@@ -69,16 +69,36 @@ func (s *Server) Serve(in io.Reader, out io.Writer) error {
 	}
 }
 
-func (s *Server) handle(line []byte) *response {
+func (s *Server) handle(line []byte) (resp *response) {
 	var req request
 	if err := json.Unmarshal(line, &req); err != nil {
 		return &response{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{-32700, "parse error"}}
 	}
+	notification := len(req.ID) == 0 || string(req.ID) == "null"
+	// One bad call must not take the server, and with it the agent's memory,
+	// down for the rest of the session. The index may be half-updated after a
+	// panic, so it is rebuilt from the log before the next call.
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		msg := fmt.Sprintf("internal error: %v", r)
+		if s.Store != nil {
+			if err := s.Store.Reload(); err != nil {
+				msg += "; reloading the store: " + err.Error()
+			}
+		}
+		resp = nil
+		if !notification {
+			resp = &response{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{-32603, msg}}
+		}
+	}()
 	result, rerr := s.dispatch(req.Method, req.Params)
-	if len(req.ID) == 0 || string(req.ID) == "null" {
-		return nil // notification
+	if notification {
+		return nil
 	}
-	resp := &response{JSONRPC: "2.0", ID: req.ID}
+	resp = &response{JSONRPC: "2.0", ID: req.ID}
 	if rerr != nil {
 		resp.Error = rerr
 	} else {
@@ -96,7 +116,7 @@ func (s *Server) dispatch(method string, params json.RawMessage) (any, *rpcError
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(params, &p)
-		v := "2025-06-18"
+		v := supportedVersions[len(supportedVersions)-1] // for a version we do not know, offer our latest
 		for _, x := range supportedVersions {
 			if x == p.ProtocolVersion {
 				v = x
@@ -168,7 +188,7 @@ var tools = []map[string]any{
 	},
 	{
 		"name":        "memory_store",
-		"description": "Store one dense memory. Identical or near-identical memories in the same namespace are merged instead of duplicated. Pass id to update an existing memory.",
+		"description": "Store one dense memory. Identical or near-identical memories in the same namespace are merged instead of duplicated. Pass id to update an existing memory: its text is replaced and the fields you leave out are kept.",
 		"inputSchema": obj(map[string]any{
 			"text":       pStr("the memory: one dense line that keeps the why"),
 			"kind":       pStr("decision, lesson, pattern, fact, event or note"),
@@ -188,7 +208,7 @@ var tools = []map[string]any{
 	{
 		"name":        "memory_related",
 		"description": "Memories linked to one memory through shared entities (identifiers, names, tags) or similar text.",
-		"inputSchema": obj(map[string]any{"id": pStr("memory id"), "k": pInt("results wanted (default 5)")}, "id"),
+		"inputSchema": obj(map[string]any{"id": pStr("memory id"), "k": pInt("results wanted (default 5)"), "ns": pNS}, "id"),
 		"annotations": map[string]any{"readOnlyHint": true},
 	},
 	{
@@ -273,12 +293,15 @@ func (s *Server) call(name string, a map[string]any) (string, error) {
 		}
 		return mem.RenderQuery(hits, q.Text, num(a, "budget", 800), 700), nil
 	case "memory_store":
-		ns := s.ns(a)
+		id, ns := str(a, "id"), s.ns(a)
+		if id != "" {
+			ns = str(a, "ns") // an update stays in the memory's namespace unless one is given
+		}
 		if ns == "*" {
 			ns = ""
 		}
 		m := mem.Memory{Text: str(a, "text"), Kind: str(a, "kind"), Tags: list(a, "tags"),
-			Importance: num(a, "importance", 0), NS: ns, ID: str(a, "id"), Source: str(a, "source")}
+			Importance: num(a, "importance", 0), NS: ns, ID: id, Source: str(a, "source")}
 		res, err := s.Store.Add(m, true)
 		if err != nil {
 			return "", err
@@ -301,7 +324,7 @@ func (s *Server) call(name string, a map[string]any) (string, error) {
 		}
 		return "forgot " + strings.Join(done, ", "), nil
 	case "memory_related":
-		hits, err := s.Store.Related(str(a, "id"), num(a, "k", 5))
+		hits, err := s.Store.Related(str(a, "id"), s.ns(a), num(a, "k", 5))
 		if err != nil {
 			return "", err
 		}

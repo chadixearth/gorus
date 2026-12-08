@@ -1,6 +1,7 @@
 package mem
 
 import (
+	"bytes"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -184,5 +185,44 @@ func TestFocusKeepsMatchingSentence(t *testing.T) {
 	}
 	if len(got) > 320 {
 		t.Errorf("focus output too long: %d chars", len(got))
+	}
+}
+
+// The snapshot carries the memory texts, so damage inside it must send the
+// load back to the log instead of serving a changed memory.
+func TestDamagedSnapshotIsNotTrusted(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir, NewHash(256))
+	if _, _, err := s.AddBatch(synthCorpus(snapMinDocs + 200)); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := Open(dir, NewHash(256)); again.Snapshot != "log" { // replays and writes index.snap
+		t.Fatalf("first reopen loaded from %q", again.Snapshot)
+	}
+	p := filepath.Join(dir, snapName)
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := bytes.Index(raw, []byte("case42"))
+	if i < 0 {
+		t.Fatal("test setup: marker text not found in the snapshot")
+	}
+	raw[i] ^= 0x20 // one flipped bit: "case42" becomes "Case42", same length, still parses
+	if err := os.WriteFile(p, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Open(dir, NewHash(256))
+	if err != nil || got.Snapshot != "log" {
+		t.Fatalf("damaged snapshot: loaded from %q, err %v", got.Snapshot, err)
+	}
+	all, _ := got.All()
+	for _, m := range all {
+		if strings.Contains(m.Text, "Case42") {
+			t.Errorf("damaged text was served: %q", m.Text)
+		}
+	}
+	if len(all) != snapMinDocs+200 {
+		t.Errorf("%d memories after the fallback, want %d", len(all), snapMinDocs+200)
 	}
 }
