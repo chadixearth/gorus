@@ -23,7 +23,7 @@ jobs:
             name="gorus_${ver}_${os}_${arch}"
             ext=""; [ "$os" = windows ] && ext=".exe"
             mkdir -p "build/$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "build/$name/gorus$ext" ./cmd/gorus
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X main.version=$ver" -o "build/$name/gorus$ext" ./cmd/gorus
             cp LICENSE README.md GUIDE.md "build/$name/"
             if [ "$os" = windows ]; then
               (cd build && zip -qr "../dist/$name.zip" "$name")
