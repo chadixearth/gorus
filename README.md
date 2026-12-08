@@ -6,10 +6,11 @@
 [![Release](https://img.shields.io/github/v/release/chadixearth/gorus)](https://github.com/chadixearth/gorus/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/chadixearth/gorus.svg)](https://pkg.go.dev/github.com/chadixearth/gorus)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![gorus MCP server on Glama](https://glama.ai/mcp/servers/chadixearth/gorus/badges/score.svg)](https://glama.ai/mcp/servers/chadixearth/gorus)
 
 **gorus is a long-term memory store and MCP server for AI coding agents such as Claude Code, Cursor, Codex and Gemini CLI.** It is one static Go binary: agents store decisions, lessons and facts, and find them again with hybrid BM25 + vector search and an entity graph, in about a millisecond. No Python, GPU, API key or database server is needed.
 
-[Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Releases](https://github.com/chadixearth/gorus/releases)
+[Website](https://chadixearth.github.io/gorus/) · [Complete guide](GUIDE.md) · [Releases](https://github.com/chadixearth/gorus/releases) · [Glama listing](https://glama.ai/mcp/servers/chadixearth/gorus) (browse the tools and the quality score before installing)
 
 ![gorus storing three memories and finding them again with a hybrid search, plus a linked memory from the entity graph](docs/demo.gif)
 
