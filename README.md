@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="gorus logo" width="88" align="right">
+
 # gorus: fast local memory for AI agents
 
 [![CI](https://github.com/chadixearth/gorus/actions/workflows/ci.yml/badge.svg)](https://github.com/chadixearth/gorus/actions/workflows/ci.yml)

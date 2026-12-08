@@ -9,7 +9,9 @@
 <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
 <meta name="author" content="Richard Legaspi">
 <meta name="theme-color" content="#0a6a7e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6a7e'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='white'%3Eg%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="logo.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="gorus">
 <meta property="og:title" content="gorus: fast local memory for AI agents (MCP, Go)">
@@ -37,7 +39,7 @@
    "url": "https://chadixearth.github.io/gorus/",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows, macOS, Linux",
-   "softwareVersion": "0.1.0",
+   "softwareVersion": "0.1.1",
    "dateModified": "2026-12-07",
    "license": "https://opensource.org/licenses/MIT",
    "codeRepository": "https://github.com/chadixearth/gorus",
@@ -197,6 +199,7 @@ header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(
 header.top .wrap{display:flex;align-items:center;gap:20px;height:56px}
 .brand{font:700 1.1rem var(--mono);letter-spacing:-.02em;color:var(--ink);text-decoration:none}
 .brand b{color:var(--acc)}
+.brand{display:inline-flex;align-items:center;gap:9px}.brand img{display:block;border-radius:7px}
 nav.main{margin-left:auto;display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none}
 nav.main a{color:var(--mute);text-decoration:none;font-size:.9rem;padding:.4rem .65rem;border-radius:6px;white-space:nowrap}
 nav.main a:hover{color:var(--ink);background:var(--soft)}
@@ -275,7 +278,7 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="https://chadixearth.github.io/gorus/" aria-label="gorus home">go<b>rus</b></a>
+    <a class="brand" href="https://chadixearth.github.io/gorus/" aria-label="gorus home"><img src="logo.svg" alt="" width="28" height="28"><span>go<b>rus</b></span></a>
     <nav class="main" aria-label="Primary">
       <a href="#install">Install</a>
       <a href="#why">Why gorus</a>
@@ -291,7 +294,7 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
   <div class="wrap">
     <div class="hero">
       <div>
-        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.0</p>
+        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.1</p>
         <h1>gorus <span>&mdash; fast local memory for AI agents</span></h1>
         <p class="lead">gorus is an open-source, local-first memory server for AI agents, written in Go. It ships as one static binary with no Python, database server or GPU, exposes the same store through the Model Context Protocol (MCP) and a CLI, and finds memories with hybrid BM25 keyword and vector search plus an entity graph, within a token budget.</p>
         <div class="cta">
@@ -306,7 +309,7 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
           <div class="bar"><i></i><i></i><i></i><span>gorus search "jwt signing"</span></div>
 <pre><span class="c">[da8a1c02e9f4] decision #auth #security &middot; 2026-12-07 &middot; 1.00</span>
 <span class="k">Use RS256 JWTs in AuthService; HS256 leaked once via a shared CI secret</span>
-<span class="c">(1 hits, load 518&micro;s, search 210&micro;s)</span></pre>
+<span class="c">(1 hit, load 518&micro;s, search 210&micro;s)</span></pre>
         </div>
         <figcaption class="note">What an agent receives: one compact block per memory, not a file dump. Output from the gorus guide.</figcaption>
       </figure>
@@ -487,7 +490,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
         <h2>Details</h2>
         <ul>
           <li>License: <a href="https://github.com/chadixearth/gorus/blob/main/LICENSE">MIT</a></li>
-          <li>Version 0.1.0</li>
+          <li>Version 0.1.1</li>
           <li>Last updated: <time datetime="2026-12-07">2026-12-07</time></li>
         </ul>
       </div>
