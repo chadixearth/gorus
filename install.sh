@@ -92,4 +92,5 @@ esac
 
 printf '\nNext steps:\n'
 printf '  gorus model pull minishlab/potion-base-8M    # optional 7.6 MiB semantic model (recommended)\n'
-printf '  claude mcp add gorus --scope user -- gorus mcp\n'
+printf '  Claude Code: /plugin marketplace add chadixearth/gorus, then /plugin install gorus@gorus\n'
+printf '  Other MCP clients run "gorus mcp": https://chadixearth.github.io/gorus/mcp-memory-server/\n'

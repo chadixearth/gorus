@@ -3,6 +3,20 @@
 All notable changes to gorus. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The Windows installer updates a running gorus.** `install.ps1` stopped with "Could not replace
+  gorus.exe" while an agent was running `gorus mcp`, which is when most people update. It now renames the
+  running binary to `gorus.exe.old-<id>`, installs the new one, and deletes the old copy once nothing runs
+  it (at the latest on the next install).
+
+### Changed
+
+- The installers' next steps point to the Claude Code plugin.
+- The plugin README lists what the plugin runs, stores and sends.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -67,6 +81,7 @@ First public release: one static Go binary with zero dependencies that works as 
 hybrid BM25 + quantized vector + entity-graph search, token-budgeted output, dedup on write, a pure-Go
 Model2Vec embedder, and import of Claude Code memory files.
 
+[Unreleased]: https://github.com/chadixearth/gorus/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/chadixearth/gorus/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/chadixearth/gorus/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/chadixearth/gorus/compare/v0.1.0...v0.1.1

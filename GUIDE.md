@@ -463,6 +463,6 @@ gorus does not check for updates on its own: it makes no network calls you did n
 | Docker | `docker pull ghcr.io/chadixearth/gorus:latest` |
 | A build from source | `git pull`, then build again |
 
-On Windows, close Claude Code and any other program running `gorus mcp` first: a running program cannot be replaced. Restart the agent afterwards so the MCP server starts from the new file.
+On Windows, `install.ps1` can update gorus while Claude Code is open. A running program cannot be overwritten, so the installer renames the old `gorus.exe` (to `gorus.exe.old-...`), installs the new one, and deletes the old copy once nothing runs it, at the latest on the next install. Restart the agent afterwards so its MCP server starts from the new file. With any other method, close the programs running `gorus mcp` first.
 
 Your memories are untouched: an update replaces the program, not `memories.jsonl`. If the index format changed, `index.snap` is rebuilt on the first load.

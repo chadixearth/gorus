@@ -83,10 +83,30 @@ try {
 
     $SrcBin = Join-Path (Join-Path $Tmp $Name) 'gorus.exe'
     $DstBin = Join-Path $InstallDir 'gorus.exe'
+    # Windows cannot overwrite a running gorus.exe (an open agent's 'gorus mcp'),
+    # but it can rename one: move the old binary aside, then copy the new one in.
+    # A running process keeps its old copy until it restarts. Old copies are
+    # deleted as soon as nothing runs them, at the latest by the next install.
+    Get-ChildItem -Path $InstallDir -Filter 'gorus.exe.old-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    $OldBin = $null
+    if (Test-Path -LiteralPath $DstBin) {
+        $OldBin = "$DstBin.old-" + [System.Guid]::NewGuid().ToString('N').Substring(0, 8)
+        try { Move-Item -LiteralPath $DstBin -Destination $OldBin } catch { $OldBin = $null }
+    }
     try {
-        Copy-Item -Path $SrcBin -Destination $DstBin -Force
+        Copy-Item -LiteralPath $SrcBin -Destination $DstBin -Force
     } catch {
+        if ($OldBin -and -not (Test-Path -LiteralPath $DstBin)) {
+            Move-Item -LiteralPath $OldBin -Destination $DstBin -ErrorAction SilentlyContinue
+        }
         throw "Could not replace $DstBin. Close Claude Code or any running 'gorus mcp' process and try again.`n$_"
+    }
+    if ($OldBin) {
+        Remove-Item -LiteralPath $OldBin -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $OldBin) {
+            Write-Host "A running gorus (such as an agent's 'gorus mcp') keeps the old version until you restart it."
+        }
     }
 
     if ($env:GORUS_NO_MODIFY_PATH -ne '1') {
@@ -108,7 +128,8 @@ try {
     Write-Host ""
     Write-Host "Next steps:"
     Write-Host "  gorus model pull minishlab/potion-base-8M    # optional 7.6 MiB semantic model (recommended)"
-    Write-Host "  claude mcp add gorus --scope user -- gorus mcp"
+    Write-Host "  Claude Code: /plugin marketplace add chadixearth/gorus, then /plugin install gorus@gorus"
+    Write-Host "  Other MCP clients run 'gorus mcp': https://chadixearth.github.io/gorus/mcp-memory-server/"
 } finally {
     Remove-Item -Path $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
