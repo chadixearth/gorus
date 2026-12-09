@@ -78,7 +78,28 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "gorus $GITHUB_REF_NAME" --generate-notes
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          # the release notes are this version's CHANGELOG section plus how to install it
+          awk -v v="$ver" '/^## \[/ { p = index($0, "[" v "]") > 0; next } p' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --title "gorus $GITHUB_REF_NAME" --generate-notes
+            exit 0
+          fi
+          cat >> notes.md <<'EOF'
+
+          ### Install or update
+
+          - macOS / Linux: `brew install chadixearth/tap/gorus` (or `brew upgrade`), or `curl -fsSL https://raw.githubusercontent.com/chadixearth/gorus/main/install.sh | sh`
+          - Windows: `irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex`
+          - Go 1.22+: `go install github.com/chadixearth/gorus/cmd/gorus@latest` · Docker: `ghcr.io/chadixearth/gorus`
+          - Claude Code: `/plugin marketplace add chadixearth/gorus`, then `/plugin install gorus@gorus`
+          - Claude Desktop: open `gorus.mcpb` below · Gemini CLI: `gemini extensions install https://github.com/chadixearth/gorus`
+
+          Archives are checked by `checksums.txt`. Full guide: https://github.com/chadixearth/gorus/blob/main/GUIDE.md
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* --title "gorus $GITHUB_REF_NAME" --notes-file notes.md
       - name: Upload checksums artifact
         uses: actions/upload-artifact@v4
         with:
