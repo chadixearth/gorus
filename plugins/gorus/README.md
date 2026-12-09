@@ -13,7 +13,7 @@ Long-term memory for Claude Code in one step: this plugin registers the
 
 ## Install
 
-1. Install the `gorus` binary so it is on your PATH:
+1. Install the `gorus` binary, version 0.2.0 or later (`gorus version` shows yours), so it is on your PATH:
 
    ```bash
    brew install chadixearth/tap/gorus                                          # macOS / Linux

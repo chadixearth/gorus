@@ -41,7 +41,7 @@ irm https://raw.githubusercontent.com/chadixearth/gorus/main/install.ps1 | iex
 
 Or with **Go 1.22+**: `go install github.com/chadixearth/gorus/cmd/gorus@latest` · **Docker**: `docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus`
 
-**2. Connect Claude Code.** The plugin registers the MCP server and the [automatic recall hooks](#automatic-recall-claude-code-hooks) in one step. Type this in Claude Code:
+**2. Connect Claude Code.** The plugin registers the MCP server and the [automatic recall hooks](#automatic-recall-claude-code-hooks) in one step (it needs gorus 0.2.0 or later). Type this in Claude Code:
 
 ```text
 /plugin marketplace add chadixearth/gorus

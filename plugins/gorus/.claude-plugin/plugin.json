@@ -2,7 +2,7 @@
   "name": "gorus",
   "displayName": "gorus memory",
   "version": "0.2.0",
-  "description": "Fast local long-term memory: the gorus MCP server (memory_search, memory_store, ...) plus hooks that add matching memories to each prompt and a memory note at session start. Needs the gorus binary on PATH.",
+  "description": "Fast local long-term memory: the gorus MCP server (memory_search, memory_store, ...) plus hooks that add matching memories to each prompt and a memory note at session start. Needs the gorus binary (0.2.0 or later) on PATH.",
   "author": {
     "name": "Richard Legaspi",
     "url": "https://github.com/chadixearth"

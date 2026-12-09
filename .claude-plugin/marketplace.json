@@ -10,7 +10,7 @@
     {
       "name": "gorus",
       "source": "./plugins/gorus",
-      "description": "Long-term memory for Claude Code: the gorus MCP server plus hooks that add matching memories to each prompt. Needs the gorus binary on PATH.",
+      "description": "Long-term memory for Claude Code: the gorus MCP server plus hooks that add matching memories to each prompt. Needs the gorus binary (0.2.0 or later) on PATH.",
       "category": "productivity",
       "tags": ["memory", "long-term-memory", "mcp", "hooks", "local-first", "rag"]
     }

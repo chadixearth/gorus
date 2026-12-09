@@ -132,7 +132,7 @@ How a search works:
 
 ### Claude Code
 
-The quickest setup is the plugin. It registers the MCP server and the two hooks described in [Automatic recall with hooks](#automatic-recall-with-hooks), and it runs `gorus` from your PATH. Type this in Claude Code:
+The quickest setup is the plugin. It registers the MCP server and the two hooks described in [Automatic recall with hooks](#automatic-recall-with-hooks), and it runs `gorus` from your PATH, which must be version 0.2.0 or later (`gorus version`). Type this in Claude Code:
 
 ```text
 /plugin marketplace add chadixearth/gorus
