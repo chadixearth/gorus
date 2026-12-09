@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "gorus": {
+      "command": "gorus",
+      "args": ["mcp"]
+    }
+  }
+}

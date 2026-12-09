@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "gorus",
+  "description": "gorus: fast local long-term memory for Claude Code (MCP server + automatic recall hooks), one Go binary.",
+  "owner": {
+    "name": "Richard Legaspi",
+    "url": "https://github.com/chadixearth"
+  },
+  "plugins": [
+    {
+      "name": "gorus",
+      "source": "./plugins/gorus",
+      "description": "Long-term memory for Claude Code: the gorus MCP server plus hooks that add matching memories to each prompt. Needs the gorus binary on PATH.",
+      "category": "productivity",
+      "tags": ["memory", "long-term-memory", "mcp", "hooks", "local-first", "rag"]
+    }
+  ]
+}

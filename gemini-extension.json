@@ -1,0 +1,12 @@
+{
+  "name": "gorus",
+  "version": "0.2.0",
+  "description": "Fast local long-term memory for Gemini CLI: one Go binary, hybrid BM25 + vector + entity-graph search over a plain JSONL file. No Python, GPU or API key.",
+  "mcpServers": {
+    "gorus": {
+      "command": "gorus",
+      "args": ["mcp"]
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

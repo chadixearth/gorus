@@ -1,0 +1,42 @@
+{
+  "manifest_version": "0.3",
+  "name": "gorus",
+  "display_name": "gorus memory",
+  "version": "0.0.0",
+  "description": "Fast local long-term memory for Claude: hybrid BM25 + vector + entity-graph search in one Go binary. No Python, GPU or API key.",
+  "long_description": "gorus gives Claude a long-term memory that stays on your machine. Claude saves decisions, lessons and facts with `memory_store` and finds them again in later chats with `memory_search`, which combines BM25 keywords, vector similarity and a rule-based entity graph and returns only the relevant memories under a token budget (about 285 tokens for the top five).\n\nEverything lives in one plain-text file, `~/.gorus/memories.jsonl`, shared with the gorus CLI and with other agents such as Claude Code, Cursor and Codex. Writes take about a millisecond; a search over 100,000 memories has a p95 latency under 10 ms on a laptop CPU. Nothing leaves your computer.",
+  "author": {
+    "name": "Richard Legaspi",
+    "url": "https://github.com/chadixearth"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chadixearth/gorus"
+  },
+  "homepage": "https://chadixearth.github.io/gorus/",
+  "documentation": "https://github.com/chadixearth/gorus/blob/main/GUIDE.md",
+  "support": "https://github.com/chadixearth/gorus/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/gorus",
+    "mcp_config": {
+      "command": "${__dirname}/server/gorus",
+      "args": ["mcp"],
+      "env": {}
+    }
+  },
+  "tools": [
+    {"name": "memory_search", "description": "Hybrid keyword + vector search over stored memories, widened with linked memories from the entity graph, within a token budget."},
+    {"name": "memory_store", "description": "Store one dense memory; near-duplicates in the same namespace are merged."},
+    {"name": "memory_forget", "description": "Delete memories by id."},
+    {"name": "memory_related", "description": "Memories linked to one memory through shared entities or similar text."},
+    {"name": "memory_get", "description": "Full text and metadata of one memory."},
+    {"name": "memory_stats", "description": "Counts per namespace and kind, index size, embedder."}
+  ],
+  "keywords": ["memory", "long-term memory", "knowledge", "local-first", "search", "rag", "embeddings"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  }
+}

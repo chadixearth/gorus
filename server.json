@@ -3,18 +3,22 @@
   "name": "io.github.chadixearth/gorus",
   "title": "gorus",
   "description": "Fast local long-term memory for AI agents: BM25, vector search and entity graph in one Go binary.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "websiteUrl": "https://chadixearth.github.io/gorus/",
   "icons": [
     {
       "src": "https://chadixearth.github.io/gorus/logo.png",
       "mimeType": "image/png",
-      "sizes": ["512x512"]
+      "sizes": [
+        "512x512"
+      ]
     },
     {
       "src": "https://chadixearth.github.io/gorus/logo.svg",
       "mimeType": "image/svg+xml",
-      "sizes": ["any"]
+      "sizes": [
+        "any"
+      ]
     }
   ],
   "repository": {
@@ -25,7 +29,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/chadixearth/gorus:0.1.2",
+      "identifier": "ghcr.io/chadixearth/gorus:0.2.0",
       "transport": {
         "type": "stdio"
       },
