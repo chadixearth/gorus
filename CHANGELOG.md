@@ -11,6 +11,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   gorus.exe" while an agent was running `gorus mcp`, which is when most people update. It now renames the
   running binary to `gorus.exe.old-<id>`, installs the new one, and deletes the old copy once nothing runs
   it (at the latest on the next install).
+- **Long memories keep the part that matches.** When a memory is longer than the space it gets (400
+  characters per memory in the hook), gorus keeps the sentences with the most query words. It now also
+  splits at semicolons, so a dense one-line memory shows the clause that matches instead of only its start.
 
 ### Changed
 

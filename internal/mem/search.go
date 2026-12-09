@@ -634,12 +634,14 @@ func RenderQuery(hits []Hit, query string, budget, maxChars int) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+// splitSentences splits text into sentences and semicolon clauses: memories are
+// often one dense line of facts joined by "; ", and focus picks among these.
 func splitSentences(text string) []string {
 	var out []string
 	start := 0
 	for i := 0; i < len(text); i++ {
 		c := text[i]
-		end := c == '\n' || ((c == '.' || c == '!' || c == '?') && (i+1 == len(text) || text[i+1] == ' ' || text[i+1] == '\n'))
+		end := c == '\n' || ((c == '.' || c == '!' || c == '?' || c == ';') && (i+1 == len(text) || text[i+1] == ' ' || text[i+1] == '\n'))
 		if end {
 			if s := strings.TrimSpace(text[start : i+1]); s != "" {
 				out = append(out, s)
@@ -653,8 +655,9 @@ func splitSentences(text string) []string {
 	return out
 }
 
-// focus shortens text to about n chars by keeping the sentences with the most
-// query terms, in their original order, with "…" marking what was cut.
+// focus shortens text to about n chars by keeping the sentences and clauses
+// with the most query terms, in their original order, with "…" marking what
+// was cut.
 func focus(text string, qset map[string]bool, n int) string {
 	if n <= 0 || len(text) <= n {
 		return text

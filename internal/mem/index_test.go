@@ -188,6 +188,20 @@ func TestFocusKeepsMatchingSentence(t *testing.T) {
 	}
 }
 
+// Agents store memories as one dense line of clauses joined by semicolons, so
+// focus must keep the matching clause, not only the start of the line.
+func TestFocusKeepsMatchingClause(t *testing.T) {
+	text := strings.Repeat("release notes and install steps were updated for every client; ", 8) +
+		"Go Report Card is shut down, so there is no badge to add."
+	got := RenderQuery([]Hit{{M: &Memory{ID: "x", Text: text}}}, "Go Report Card badge", 0, 200)
+	if !strings.Contains(got, "Go Report Card is shut down") {
+		t.Errorf("focus dropped the matching clause:\n%s", got)
+	}
+	if len(got) > 320 {
+		t.Errorf("focus output too long: %d chars", len(got))
+	}
+}
+
 // The snapshot carries the memory texts, so damage inside it must send the
 // load back to the log instead of serving a changed memory.
 func TestDamagedSnapshotIsNotTrusted(t *testing.T) {
