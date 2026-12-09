@@ -8,7 +8,7 @@ Because the log is plain text, **never store passwords, API keys, private keys, 
 
 ## Supported versions
 
-Security fixes are applied to the latest `0.1.x` release on `main`.
+Security fixes go into the latest release (currently `0.2.x`); older versions are not patched. Update with the command for your install method in the [guide](GUIDE.md#14-updating).
 
 ## Reporting a vulnerability
 
