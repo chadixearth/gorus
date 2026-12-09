@@ -24,10 +24,11 @@ type Query struct {
 
 type Hit struct {
 	M     *Memory `json:"memory"`
-	Score float64 `json:"score"`         // 0..1, fused relevance
-	Via   string  `json:"via,omitempty"` // why a graph/related hit was included
-	Sim   float64 `json:"sim,omitempty"` // raw cosine similarity to the query
-	Cov   float64 `json:"cov,omitempty"` // share of the query's IDF weight this memory contains
+	Score float64 `json:"score"`           // 0..1, fused relevance
+	Via   string  `json:"via,omitempty"`   // why a graph/related hit was included
+	Sim   float64 `json:"sim,omitempty"`   // raw cosine similarity to the query
+	Cov   float64 `json:"cov,omitempty"`   // share of the query's IDF weight this memory contains
+	Match float64 `json:"match,omitempty"` // query words it contains, weighted by rarity: 1 = one word that 1 in 200 memories has
 }
 
 const (
@@ -167,11 +168,13 @@ func (s *Store) matches(d *doc, q *Query) bool {
 // bm25 scores into a dense per-slot buffer (reused across queries; the store
 // mutex is held) instead of a map: no hashing or allocation per posting.
 //
-// It also returns each candidate's coverage: the share of the query's total
-// IDF weight (unknown words count at maximum IDF) that the document contains.
-// Coverage is absolute, unlike BM25, so it can tell a paraphrase (low
-// coverage, trust vectors) from a keyword hit, and a real answer from noise.
-func (s *Store) bm25(qt []string, q *Query, limit int) ([]scored, map[int32]float64) {
+// It also returns, per candidate, its coverage (the share of the query's total
+// IDF weight, unknown words counting at maximum IDF, that the document
+// contains) and its match (the IDF it contains in units of a word that 1 in
+// 200 memories has). Both are absolute, unlike BM25: coverage tells a
+// paraphrase from a keyword hit, and match stays meaningful for a long query
+// such as a whole prompt, where every memory covers only a small share.
+func (s *Store) bm25(qt []string, q *Query, limit int) ([]scored, map[int32]lexMatch) {
 	if s.live == 0 {
 		return nil, nil
 	}
@@ -226,15 +229,22 @@ func (s *Store) bm25(qt []string, q *Query, limit int) ([]scored, map[int32]floa
 		}
 	}
 	res := top.sorted()
-	covs := make(map[int32]float64, len(res))
+	// The unit of match is the IDF of a word that 1 in 200 memories has (one
+	// memory, in a store of up to 200): a fixed share rather than "one memory"
+	// so a big store does not make every word look common.
+	d := max(1, n/200)
+	rare := math.Log(1 + (n-d+0.5)/(d+0.5))
+	lm := make(map[int32]lexMatch, len(res))
 	for _, x := range res {
-		covs[x.slot] = cov[x.slot] / totalIDF
+		lm[x.slot] = lexMatch{cov: cov[x.slot] / totalIDF, match: cov[x.slot] / rare}
 	}
 	for _, slot := range touched {
 		buf[slot], cov[slot] = 0, 0
 	}
-	return res, covs
+	return res, lm
 }
+
+type lexMatch struct{ cov, match float64 }
 
 // queryVector embeds the query. With the hashing embedder each query token's
 // features are scaled by its IDF in this store, so a rare word ("pgbouncer")
@@ -442,7 +452,7 @@ func (s *Store) Search(q Query) ([]Hit, error) {
 	q.Tags = normTags(q.Tags)
 	pool := max(q.K*4, 40)
 
-	lexRank, cov := s.bm25(Tokens(q.Text), &q, pool)
+	lexRank, lex := s.bm25(Tokens(q.Text), &q, pool)
 	qv, err := s.queryVector(q.Text)
 	if err != nil {
 		return nil, fmt.Errorf("embedding the query: %w", err)
@@ -461,7 +471,8 @@ func (s *Store) Search(q Query) ([]Hit, error) {
 	res := s.diversify(topN(fused, q.K*3), q.K)
 	hits := make([]Hit, 0, len(res)+q.Expand)
 	for _, x := range res {
-		hits = append(hits, Hit{M: public(s.docs[x.slot].m), Score: math.Min(1, x.s), Sim: sim[x.slot], Cov: cov[x.slot]})
+		lm := lex[x.slot]
+		hits = append(hits, Hit{M: public(s.docs[x.slot].m), Score: math.Min(1, x.s), Sim: sim[x.slot], Cov: lm.cov, Match: lm.match})
 	}
 	if q.Expand > 0 && len(res) > 0 {
 		hits = append(hits, s.expand(res, &q)...)

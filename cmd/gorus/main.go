@@ -49,7 +49,8 @@ usage: gorus <command> [args] [flags]
   stats               counts, index size, embedder
   compact             rewrite the log without superseded/deleted lines
   reembed             compute missing vectors (needed after switching to an HTTP embedder)
-  mcp                 run the MCP stdio server (-ns default namespace)
+  mcp                 run the MCP stdio server (-ns default namespace, or auto: the git repository's name)
+  hook                Claude Code hook: add matching memories to each prompt (-ns -k 3 -budget 300 -min 2)
   bench               synthetic benchmark (-n 10000 -q 500)
   eval                retrieval quality on a labelled set (-data testdata/eval -emb a,b -ablate -v)
   model pull <repo>   download + convert a model2vec model, e.g. minishlab/potion-base-8M
@@ -63,7 +64,7 @@ embedder  hashing by default; "gorus model pull minishlab/potion-base-8M" for a
           GORUS_EMBED_MODEL, GORUS_EMBED_KEY for an HTTP model. GORUS_EMBEDDER
           overrides (hash | http | model:<name>); GORUS_DIM sets hash dimensions
 guide     GUIDE.md
-namespace GORUS_NS sets the default namespace for mcp`
+namespace GORUS_NS sets the default namespace for mcp and hook ("auto" = the git repository's name)`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -488,14 +489,18 @@ func run(cmd string, args []string) error {
 		return nil
 
 	case "mcp", "serve":
-		ns := fs.String("ns", os.Getenv("GORUS_NS"), "default namespace")
+		ns := fs.String("ns", os.Getenv("GORUS_NS"), "default namespace, or auto")
 		parse(fs, args)
 		st, err := open()
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "gorus %s mcp: %s, ns=%q, loaded in %s\n", version, home(), *ns, dur(st.LoadTime))
-		return (&mcp.Server{Store: st, NS: *ns, Version: version}).Serve(os.Stdin, os.Stdout)
+		namespace := resolveNS(*ns, "")
+		fmt.Fprintf(os.Stderr, "gorus %s mcp: %s, ns=%q, loaded in %s\n", version, home(), namespace, dur(st.LoadTime))
+		return (&mcp.Server{Store: st, NS: namespace, Version: version}).Serve(os.Stdin, os.Stdout)
+
+	case "hook":
+		return hookCmd(args, os.Stdin, os.Stdout)
 
 	case "eval":
 		data := fs.String("data", filepath.Join("testdata", "eval"), "folder with corpus.jsonl and queries.jsonl")

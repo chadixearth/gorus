@@ -152,17 +152,19 @@ func evalEmbedder(corpus []evalDoc, queries []evalQuery, emb mem.Embedder, ablat
 	for _, t := range types {
 		fmt.Println(first.byType[t].row(t))
 	}
-	return nil
+	return evalRecall(corpus, queries, emb)
 }
 
-func evalOne(corpus []evalDoc, queries []evalQuery, emb mem.Embedder, opt mem.Options) (*metrics, []string, error) {
+// evalStore loads the corpus into a store in a temporary folder; the caller
+// runs cleanup when done.
+func evalStore(corpus []evalDoc, emb mem.Embedder, opt mem.Options) (st *mem.Store, cleanup func(), err error) {
 	dir, err := os.MkdirTemp("", "gorus-eval-*")
 	if err != nil {
 		return nil, nil, err
 	}
-	defer os.RemoveAll(dir)
-	st, err := mem.OpenWith(dir, emb, opt)
-	if err != nil {
+	cleanup = func() { os.RemoveAll(dir) }
+	if st, err = mem.OpenWith(dir, emb, opt); err != nil {
+		cleanup()
 		return nil, nil, err
 	}
 	ts := time.Now().Unix() // one timestamp for all: recency must not decide
@@ -171,10 +173,105 @@ func evalOne(corpus []evalDoc, queries []evalQuery, emb mem.Embedder, opt mem.Op
 		ms[i] = mem.Memory{ID: c.ID, Text: c.Text, Kind: c.Kind, Tags: c.Tags, Created: ts}
 	}
 	if _, skipped, err := st.AddBatch(ms); err != nil {
+		cleanup()
 		return nil, nil, err
 	} else if skipped > 0 {
 		fmt.Fprintf(os.Stderr, "warning: %d corpus entries skipped as duplicates\n", skipped)
 	}
+	return st, cleanup, nil
+}
+
+// recallStyles wrap each eval query the way people write prompts, from a bare
+// query to a chatty request, to measure what gorus hook adds to a prompt.
+var recallStyles = []struct{ name, tpl string }{
+	{"bare query", "%s"},
+	{"sentence", "can you check: %s? I want to be sure before I change anything."},
+	{"chatty request", "I'm picking up the task where we left off. %s. Read the relevant code, make the fix, and run the tests when you're done."},
+}
+
+// offTopicPrompts have no answer in the eval corpus. With the eval's
+// no-answer queries they make the "unrelated" column: the share of prompts
+// that would get a memory they should not.
+var offTopicPrompts = []string{
+	"yes", "continue", "ok do it", "thanks, that works", "run the tests again", "commit this",
+	"explain what this function does", "rename this variable to something clearer",
+	"make the header sticky and add a shadow", "convert this list to a table", "write a haiku about autumn",
+	"what's the difference between a list and a tuple in python", "center this div horizontally",
+	"add type hints to these functions", "the font looks too small on narrow screens, bump it to 16px",
+	"translate the README intro to Spanish", "sort the imports", "why does my regex not match the second line",
+	"replace the for loop with a list comprehension", "draw an ascii diagram of the components",
+	"summarize the last three commits", "add a dark mode toggle to the settings page", "fix the typo in the footer",
+	"how do I undo the last git commit", "make the chart legend smaller", "generate 10 fake user names for the demo",
+	"split this long function into smaller ones", "add a loading spinner while the image loads",
+	"what does O(n log n) mean", "write a bash one-liner to count lines in all .py files",
+	"the modal closes when I click inside it, fix that", "bump the version to 1.2.0 in package.json",
+	"add alt text to the images", "use flexbox instead of floats here", "explain this stack trace",
+	"format this JSON", "add a unit test for the date formatter", "make the error message friendlier",
+	"remove the unused imports", "rewrite this paragraph to be shorter",
+}
+
+// evalRecall measures Store.Recall as gorus hook runs it (top 3, default
+// floor): kept = prompts that get at least one relevant memory, prec = share
+// of added memories that are relevant, unrelated = off-topic and no-answer
+// prompts that get anything at all.
+func evalRecall(corpus []evalDoc, queries []evalQuery, emb mem.Embedder) error {
+	st, cleanup, err := evalStore(corpus, emb, mem.DefaultOptions())
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	fmt.Printf("\nauto-recall (gorus hook, top 3, floor %.1f):\n", mem.RecallFloor)
+	fmt.Printf("%-16s %6s  %6s  %10s\n", "prompt style", "kept", "prec", "unrelated")
+	for _, style := range recallStyles {
+		var answerable, kept, added, relevant, unrelated, noisy int
+		recall := func(p string) ([]mem.Hit, error) { return st.Recall(p, mem.Query{K: 3}, mem.RecallFloor) }
+		for _, q := range queries {
+			hits, err := recall(fmt.Sprintf(style.tpl, q.Q))
+			if err != nil {
+				return err
+			}
+			if len(q.Relevant) == 0 {
+				unrelated++
+				if len(hits) > 0 {
+					noisy++
+				}
+				continue
+			}
+			answerable++
+			got := false
+			for _, h := range hits {
+				added++
+				if slices.Contains(q.Relevant, h.M.ID) {
+					relevant++
+					got = true
+				}
+			}
+			if got {
+				kept++
+			}
+		}
+		for _, p := range offTopicPrompts {
+			hits, err := recall(p)
+			if err != nil {
+				return err
+			}
+			unrelated++
+			if len(hits) > 0 {
+				noisy++
+			}
+		}
+		fmt.Printf("%-16s %5.1f%%  %5.1f%%  %4d / %d\n", style.name, 100*float64(kept)/float64(max(1, answerable)),
+			100*float64(relevant)/float64(max(1, added)), noisy, unrelated)
+	}
+	return nil
+}
+
+func evalOne(corpus []evalDoc, queries []evalQuery, emb mem.Embedder, opt mem.Options) (*metrics, []string, error) {
+	st, cleanup, err := evalStore(corpus, emb, opt)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer cleanup()
 	total := &metrics{byType: map[string]*metrics{}}
 	var misses []string
 	for _, q := range queries {
