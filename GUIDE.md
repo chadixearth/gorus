@@ -132,17 +132,29 @@ How a search works:
 
 ### Claude Code
 
-```bash
-claude mcp add gorus -- C:\path\to\bin\gorus.exe mcp
+The quickest setup is the plugin. It registers the MCP server and the two hooks described in [Automatic recall with hooks](#automatic-recall-with-hooks), and it runs `gorus` from your PATH. Type this in Claude Code:
+
+```text
+/plugin marketplace add chadixearth/gorus
+/plugin install gorus@gorus
 ```
+
+To register only the MCP server, run this in a terminal (give the full path if `gorus` is not on your PATH):
+
+```bash
+claude mcp add gorus --scope user -- gorus mcp
+```
+
+Use one of the two. If you switch to the plugin, run `claude mcp remove gorus` so the server does not run twice.
 
 One store per project:
 
 ```bash
-claude mcp add gorus -- C:\path\to\bin\gorus.exe mcp -ns my-project
+claude mcp add gorus --scope user -- gorus mcp -ns my-project
+claude mcp add gorus --scope user -- gorus mcp -ns auto      # the name of the project's git repository
 ```
 
-With `-ns`, the server writes to that namespace and searches it plus global memories. Restart Claude Code, then run `/mcp`: `gorus` should be listed with six tools.
+With `-ns`, the server writes to that namespace and searches it plus global memories. `auto` uses the name of the project's git repository, read from its `origin` remote so that every clone and worktree shares one namespace (without a remote, the repository's folder name). Claude Code passes the project folder to the server in `CLAUDE_PROJECT_DIR`. Outside a repository it uses the folder name. Setting `GORUS_NS=auto` in your environment does the same for the plugin's server and the hook. Restart Claude Code, then run `/mcp`: `gorus` should be listed with six tools.
 
 The server sends agents these instructions on connect: search before non-trivial work, then store **one** dense line after finishing. To make the habit explicit, add this to your `CLAUDE.md`:
 
@@ -153,9 +165,71 @@ The server sends agents these instructions on connect: search before non-trivial
 - Never store credentials.
 ```
 
-### Other MCP clients (Cursor, Codex, Gemini CLI, OpenCode, ...)
+### Automatic recall with hooks
 
-Any client that runs stdio MCP servers works. The server command is `gorus mcp` (optionally `-ns <name>`). For example, a JSON config:
+An MCP server helps only when the agent decides to search. `gorus hook` searches for it. Claude Code runs the hook on two events and adds what it prints to the conversation:
+
+- **UserPromptSubmit**: gorus searches memory with the prompt and adds the memories that clear a relevance floor: at most 3, about 300 tokens. When none does, it prints nothing, and the prompt costs no extra tokens.
+- **SessionStart**: a one-line note, such as *"gorus long-term memory holds 240 memories (31 in namespace shop); memory_search finds them and memory_store saves new ones."* With a namespace set, it also lists the three most recent memories of that namespace.
+
+The plugin installs both hooks. To set them up by hand, add this to `~/.claude/settings.json` (or a project's `.claude/settings.json`):
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+  }
+}
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-ns` | `$GORUS_NS` | Namespace to search, plus global memories; `auto` = the project's git repository |
+| `-k` | 3 | Most memories added to one prompt |
+| `-budget` | 300 | Token cap for what is added |
+| `-min` | 2 | Relevance floor; raise it (3) for fewer, surer memories, lower it (1.5) for more |
+| `-format` | `claude` for JSON input, else `text` | `claude` prints the hook JSON; `text` prints plain text |
+
+**How the floor works.** Search ranks memories against each other, so something always comes first, even for "yes". The hook needs an absolute test instead. It drops request words from the prompt ("fix", "check", "run", "please", "tests", ...), searches with the rest, and computes `match` for each hit: the query words the memory contains, weighted by rarity, where 1 equals one word that 1 in 200 memories has. A memory is added when its `match` is at least `-min` and at least half of the best hit's. `gorus search -json` shows `match` for any query.
+
+**Measured.** `gorus eval` ends with this table: each of the 140 answerable queries is wrapped in three prompt styles, and 50 prompts the store cannot answer are added:
+
+| prompt style | kept (hash / potion-8M) | prec (hash / potion-8M) | unrelated (hash / potion-8M) |
+|---|---|---|---|
+| bare query: `jwt signing` | 65.7% / 65.7% | 94.3% / 91.7% | 0 / 0 of 50 |
+| sentence: `can you check: jwt signing? I want to be sure before I change anything.` | 65.7% / 65.7% | 94.3% / 92.5% | 0 / 0 of 50 |
+| chatty request: `I'm picking up the task where we left off. jwt signing. Read the relevant code, make the fix, and run the tests when you're done.` | 65.7% / 66.4% | 74.1% / 74.3% | 0 / 2 of 50 |
+
+*kept* is the share of answerable prompts that got a relevant memory, *prec* the share of added memories that were relevant, and *unrelated* how many unanswerable prompts got anything at all. A third of the answerable prompts get nothing; the agent can still call `memory_search` for those.
+
+**Speed.** Each call starts a process, loads the store and searches. With 10,000 memories that takes 66 ms with the hashing embedder and 80 ms with potion-base-8M on the benchmark laptop.
+
+**Try it by hand.** The hook reads a Claude Code payload, or plain text, on stdin:
+
+```bash
+echo '{"hook_event_name":"UserPromptSubmit","prompt":"why did we move AuthService to RS256?"}' | gorus hook
+echo "why did we move AuthService to RS256?" | gorus hook          # plain text in, plain text out
+echo "why did we move AuthService to RS256?" | gorus hook -min 1   # see what sits just under the floor
+```
+
+The hook always exits 0, and any problem (a missing model, a damaged store) goes to stderr, so it can never block a prompt. To turn it off, disable the plugin (`/plugin disable gorus@gorus`) or remove the two entries from `settings.json`. In plain-text mode it works for any agent or script that can prepend text to a prompt.
+
+### Claude Desktop
+
+Download `gorus.mcpb` from the [latest release](https://github.com/chadixearth/gorus/releases/latest) and open it; Claude Desktop shows the six tools and installs the bundle (macOS on Intel or Apple Silicon, and Windows). The bundle carries its own binary and uses the same `~/.gorus` store as the CLI.
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/chadixearth/gorus
+```
+
+The extension registers `gorus mcp` and a short `GEMINI.md` with the search-before, store-after habit. Each release has an extension archive per platform that includes the binary, so gorus need not be installed first. `gemini extensions update gorus` updates it.
+
+### Other MCP clients (Cursor, VS Code, Windsurf, Codex, OpenCode, ...)
+
+Any client that runs stdio MCP servers works. The server command is `gorus mcp` (optionally `-ns <name>` or `-ns auto`). Most clients read an `mcpServers` block (Cursor, Claude Desktop, Windsurf, Gemini CLI):
 
 ```json
 {
@@ -165,7 +239,27 @@ Any client that runs stdio MCP servers works. The server command is `gorus mcp` 
 }
 ```
 
-Supported MCP protocol versions: 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25.
+VS Code (`.vscode/mcp.json`) uses a `servers` key with a type:
+
+```json
+{ "servers": { "gorus": { "type": "stdio", "command": "gorus", "args": ["mcp"] } } }
+```
+
+OpenCode (`opencode.json`) takes the command and its arguments as one array:
+
+```json
+{ "$schema": "https://opencode.ai/config.json", "mcp": { "servers": { "gorus": { "type": "local", "command": ["gorus", "mcp"] } } } }
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.gorus]
+command = "gorus"
+args = ["mcp"]
+```
+
+Supported MCP protocol versions: 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. gorus is published in the official MCP Registry as `io.github.chadixearth/gorus`.
 
 ### Several agents at once
 
@@ -224,7 +318,8 @@ Flags can come before or after the positional arguments. Ids accept any unique p
 | `stats` | Counts, index size, embedder, load time and source (log or snapshot). | |
 | `compact` | Rewrite the log without superseded or deleted lines. | |
 | `reembed` | Compute vectors for memories that have none: needed after switching to an HTTP embedder. | |
-| `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`) |
+| `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`; `auto` = the project's git repository) |
+| `hook` | Claude Code hook: reads the hook payload (or plain text) on stdin and prints the memories that match the prompt, or a note at session start. Always exits 0. See [Automatic recall with hooks](#automatic-recall-with-hooks). | `-ns` `-k 3` `-budget 300` `-min 2` `-format claude\|text` |
 | `model pull <repo>` | Download and convert a Model2Vec model. | `-use=true` |
 | `model use <spec>` | Set the active embedder: `hash`, `model:<name or path>`, `http`. | |
 | `model list` | Active embedder and installed models. | |
@@ -323,12 +418,14 @@ The metrics:
 - **none-top**: for no-answer queries, the mean top score and how many returned nothing.
 - **tokens/q**: rendered size of the top 5.
 
+Each embedder's results end with the **auto-recall** table for `gorus hook` (top 3, floor 2): *kept* (answerable prompts that got a relevant memory), *prec* (added memories that were relevant) and *unrelated* (unanswerable prompts, including 40 built-in off-topic ones, that got anything). [Automatic recall with hooks](#automatic-recall-with-hooks) shows the numbers.
+
 ## 12. Environment variables
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `GORUS_HOME` | `~/.gorus` | Store directory |
-| `GORUS_NS` | empty | Default namespace for `gorus mcp` |
+| `GORUS_NS` | empty | Default namespace for `gorus mcp` and `gorus hook`; `auto` = the project's git repository |
 | `GORUS_EMBEDDER` | saved choice, else `hash` | `hash`, `http` or `model:<name or path>` |
 | `GORUS_DIM` | 512 | Dimensions of the hashing embedder (64 or more) |
 | `GORUS_EMBED_URL` | empty | OpenAI-compatible `/v1/embeddings` endpoint; selects `http` |
@@ -346,7 +443,9 @@ After switching to an HTTP embedder, run `gorus reembed`. The built-in and model
 | `gorus stats` says memories are without vectors | You switched to an HTTP embedder: run `gorus reembed`. |
 | `gorus stats` warns about unreadable log lines | A line in `memories.jsonl` is not valid JSON (a hand edit, or a write cut short by a crash). The other memories are unaffected. `gorus compact` moves such lines to `unreadable-lines.txt`. |
 | An agent doesn't see `gorus` tools | Run `/mcp` in Claude Code; check the binary path in `claude mcp add`; run `gorus mcp` by hand. It should print `gorus <version> mcp: <home> ...` on stderr and wait for input. |
-| Every search returns something, even nonsense | By design: scores are relative to the best match in the store, so the top hit scores high even when nothing really fits. Judge by content, use `-json` to see `sim` (vector cosine) and `cov` (share of the query's rare words found), or filter with `-kind`/`-tags`. |
+| Every search returns something, even nonsense | By design: scores are relative to the best match in the store, so the top hit scores high even when nothing really fits. Judge by content, use `-json` to see `sim` (vector cosine), `cov` (share of the query's rare words found) and `match` (the absolute score the hook uses), or filter with `-kind`/`-tags`. |
+| The hook never adds anything | Check that it runs: `echo "<a prompt>" \| gorus hook -min 1` should print memories. A prompt needs a fairly rare word from a memory (a name, an identifier, a technical term) to clear the floor; lower `-min` to 1.5 for more. In Claude Code, `/hooks` lists the configured hooks. |
+| The hook adds memories that do not fit | Raise the floor (`gorus hook -min 3`), or scope it to the project with `-ns auto`. |
 | The log keeps growing | `gorus compact`. |
 | Startup got slower | `gorus stats` shows `load ... from log` or `from snapshot`. A snapshot is written after large replays and after `compact`. |
 | `id prefix ... is ambiguous` | Use more characters of the id. |

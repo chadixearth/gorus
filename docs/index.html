@@ -39,7 +39,7 @@
    "url": "https://chadixearth.github.io/gorus/",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows, macOS, Linux",
-   "softwareVersion": "0.1.2",
+   "softwareVersion": "0.2.0",
    "dateModified": "2026-12-08",
    "license": "https://opensource.org/licenses/MIT",
    "codeRepository": "https://github.com/chadixearth/gorus",
@@ -139,6 +139,30 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "On a Ryzen 5 7535HS with the hashing embedder, a single add with dedup takes 1.2 ms at 10,000 memories and 3.5 ms at 100,000. Search p95 is 5.5 ms at 10,000 and 9.4 ms at 100,000, and loading 100,000 memories from the index snapshot takes 354 ms. Benchmarks use synthetic memories; run gorus bench to measure your machine."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can gorus add memories to Claude Code prompts automatically?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. gorus hook is a Claude Code hook for UserPromptSubmit and SessionStart. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What is the easiest way to install gorus in Claude Code, Gemini CLI or Claude Desktop?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "For Claude Code, run /plugin marketplace add chadixearth/gorus and /plugin install gorus@gorus to get the MCP server and both hooks (the gorus binary must be on your PATH). For Gemini CLI, run gemini extensions install https://github.com/chadixearth/gorus. For Claude Desktop, download gorus.mcpb from the latest GitHub release and open it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is gorus listed in the official MCP Registry?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. gorus is published in the official MCP Registry as io.github.chadixearth/gorus on every release. That listing feeds the GitHub MCP registry and the VS Code MCP server gallery."
      }
     }
    ]
@@ -282,6 +306,8 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
     <nav class="main" aria-label="Primary">
       <a href="#install">Install</a>
       <a href="claude-code-memory/">Claude Code</a>
+      <a href="claude-code-memory-hooks/">Auto-recall</a>
+      <a href="mcp-memory-server/">MCP server</a>
       <a href="vs-mem0/">vs Mem0</a>
       <a href="architecture/">Architecture</a>
       <a href="#faq">FAQ</a>
@@ -294,7 +320,7 @@ footer p{margin:0 0 12px;color:var(--mute);font-size:.92rem}
   <div class="wrap">
     <div class="hero">
       <div>
-        <p class="eyebrow">Open source &middot; MIT &middot; v0.1.2</p>
+        <p class="eyebrow">Open source &middot; MIT &middot; v0.2.0</p>
         <h1>gorus <span>&mdash; fast local memory for AI agents</span></h1>
         <p class="lead">gorus is an open-source, local-first memory server for AI agents, written in Go. It ships as one static binary with no Python, database server or GPU, exposes the same store through the Model Context Protocol (MCP) and a CLI, and finds memories with hybrid BM25 keyword and vector search plus an entity graph, within a token budget.</p>
         <div class="cta">
@@ -339,7 +365,20 @@ gorus search "jwt signing" -k 5 -budget 400
 claude mcp add gorus --scope user -- gorus mcp</code></pre>
         </div>
       </div>
-      <p class="note">With Homebrew (macOS/Linux): <code>brew install chadixearth/tap/gorus</code>. With Go 1.22+: <code>go install github.com/chadixearth/gorus/cmd/gorus@latest</code>. With Docker: <code>docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus</code>. Prebuilt archives for Windows, macOS and Linux (amd64 &amp; arm64) are on <a href="https://github.com/chadixearth/gorus/releases">GitHub Releases</a>. Full setup for Cursor, Codex, Gemini CLI and OpenCode is in the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a>.</p>
+      <h3 style="margin-top:30px">More ways to connect</h3>
+      <p class="note" style="margin-top:6px">With the <code>gorus</code> binary on your <code>PATH</code>, the Claude Code plugin installs the MCP server and both automatic-recall hooks in one step. Gemini CLI has an extension, and Claude Desktop installs from a one-click bundle.</p>
+      <div class="two" style="margin-top:16px">
+        <div class="codeblock">
+          <div class="lbl"><span>Claude Code plugin (MCP server + hooks)</span><button class="copy" type="button" data-target="c-plug" aria-label="Copy Claude Code plugin commands">Copy</button></div>
+<pre><code id="c-plug">/plugin marketplace add chadixearth/gorus
+/plugin install gorus@gorus</code></pre>
+        </div>
+        <div class="codeblock">
+          <div class="lbl"><span>Gemini CLI extension</span><button class="copy" type="button" data-target="c-gem" aria-label="Copy Gemini CLI extension command">Copy</button></div>
+<pre><code id="c-gem">gemini extensions install https://github.com/chadixearth/gorus</code></pre>
+        </div>
+      </div>
+      <p class="note">Claude Desktop: download <code>gorus.mcpb</code> from the <a href="https://github.com/chadixearth/gorus/releases">latest release</a> and open it (macOS and Windows). With Homebrew (macOS/Linux): <code>brew install chadixearth/tap/gorus</code>. With Go 1.22+: <code>go install github.com/chadixearth/gorus/cmd/gorus@latest</code>. With Docker: <code>docker run -i --rm -v ~/.gorus:/data ghcr.io/chadixearth/gorus</code>. Prebuilt archives for Windows, macOS and Linux (amd64 &amp; arm64) are on <a href="https://github.com/chadixearth/gorus/releases">GitHub Releases</a>. gorus is also in the official MCP Registry as <code>io.github.chadixearth/gorus</code>. Copy-paste config for Cursor, VS Code, Windsurf, Codex, Gemini CLI and OpenCode is on the <a href="mcp-memory-server/">MCP memory server page</a>, and the <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">guide</a> covers the rest.</p>
     </div>
   </section>
 
@@ -348,6 +387,10 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       <h2 id="h-why">Why gorus</h2>
       <p class="sub">gorus is a small, always-on memory an agent reads and writes every session. Each feature below stands on its own.</p>
       <div class="feat">
+        <article><h3>Automatic recall (hooks)</h3><p><code>gorus hook</code> plugs into the Claude Code <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks and adds the memories that match each prompt, by default at most 3 and about 300 tokens. It prints nothing when nothing is relevant. <a href="claude-code-memory-hooks/">How it works</a>.</p></article>
+        <article><h3>Claude Code plugin</h3><p>Two <code>/plugin</code> commands install the MCP server and both hooks together. The <code>gorus</code> binary must be on your <code>PATH</code> first.</p></article>
+        <article><h3>Gemini CLI and Claude Desktop</h3><p>A Gemini CLI extension (<code>gemini extensions install</code>) and a one-click <code>gorus.mcpb</code> bundle for Claude Desktop on macOS and Windows.</p></article>
+        <article><h3>In the MCP Registry</h3><p>Published in the official MCP Registry as <code>io.github.chadixearth/gorus</code> on every release, which feeds the GitHub MCP registry and VS Code&rsquo;s MCP server gallery.</p></article>
         <article><h3>Hybrid BM25 + vector search</h3><p>Keyword (BM25) and vector scores are each scaled to their best hit and mixed 50/50, then nudged by recency and importance. Relative-score fusion beat RRF on gorus’s own eval (MRR@10 0.800 against 0.786).</p></article>
         <article><h3>Entity graph, no LLM</h3><p>Identifiers, paths, acronyms, names and tags are pulled out of every memory with plain rules. Search appends linked memories, for example “linked by billinggateway”.</p></article>
         <article><h3>Token-budgeted output</h3><p>Results are compact and capped by a token budget (800 by default). Long memories are clipped to the sentences that contain your query words, so a recall costs a few hundred tokens, not a file dump.</p></article>
@@ -465,6 +508,18 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
         <summary><h3>How fast is gorus and how many memories can it hold?</h3></summary>
         <p>On a Ryzen 5 7535HS with the hashing embedder, a single add with dedup takes 1.2 ms at 10,000 memories and 3.5 ms at 100,000. Search p95 is 5.5 ms at 10,000 and 9.4 ms at 100,000, and loading 100,000 memories from the index snapshot takes 354 ms. Benchmarks use synthetic memories; run gorus bench to measure your machine.</p>
       </details>
+      <details class="qa">
+        <summary><h3>Can gorus add memories to Claude Code prompts automatically?</h3></summary>
+        <p>Yes. gorus hook is a Claude Code hook for UserPromptSubmit and SessionStart. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>What is the easiest way to install gorus in Claude Code, Gemini CLI or Claude Desktop?</h3></summary>
+        <p>For Claude Code, run /plugin marketplace add chadixearth/gorus and /plugin install gorus@gorus to get the MCP server and both hooks (the gorus binary must be on your PATH). For Gemini CLI, run gemini extensions install https://github.com/chadixearth/gorus. For Claude Desktop, download gorus.mcpb from the latest GitHub release and open it.</p>
+      </details>
+      <details class="qa">
+        <summary><h3>Is gorus listed in the official MCP Registry?</h3></summary>
+        <p>Yes. gorus is published in the official MCP Registry as io.github.chadixearth/gorus on every release. That listing feeds the GitHub MCP registry and the VS Code MCP server gallery.</p>
+      </details>
       </div>
     </div>
   </section>
@@ -481,6 +536,8 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
         <h2>Guides &amp; comparisons</h2>
         <ul>
           <li><a href="claude-code-memory/">Claude Code memory (vs MEMORY.md)</a></li>
+          <li><a href="claude-code-memory-hooks/">Automatic memory with Claude Code hooks</a></li>
+          <li><a href="mcp-memory-server/">MCP memory server setup for every client</a></li>
           <li><a href="vs-mem0/">gorus vs Mem0, Zep &amp; Letta</a></li>
           <li><a href="architecture/">Pure-Go architecture &amp; ablations</a></li>
           <li><a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Complete guide (GUIDE.md)</a></li>
@@ -491,7 +548,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
         <h2>Details</h2>
         <ul>
           <li>License: <a href="https://github.com/chadixearth/gorus/blob/main/LICENSE">MIT</a></li>
-          <li>Version 0.1.2</li>
+          <li>Version 0.2.0</li>
           <li>Last updated: <time datetime="2026-12-08">2026-12-08</time></li>
         </ul>
       </div>

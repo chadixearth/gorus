@@ -30,4 +30,4 @@ go run ./cmd/gorus bench -n 10000
 
 - Keep PRs focused on one bug fix or improvement.
 - Add or update unit tests in `internal/mem/*_test.go` or `internal/mcp/*_test.go`.
-- If you change CLI flags, MCP tools, or storage behavior, update `README.md` and `GUIDE.md` in the same PR.
+- If you change CLI flags, MCP tools, or storage behavior, update `README.md`, `GUIDE.md` and `CHANGELOG.md` in the same PR, then run `sh scripts/gen-llms-full.sh` (CI checks that `docs/llms-full.txt` matches them).

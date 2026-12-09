@@ -121,6 +121,8 @@ footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
     <nav class="main" aria-label="Primary">
       <a href="../">Home</a>
       <a href="./" aria-current="page">Claude Code</a>
+      <a href="../claude-code-memory-hooks/">Auto-recall</a>
+      <a href="../mcp-memory-server/">MCP server</a>
       <a href="../vs-mem0/">vs Mem0</a>
       <a href="../architecture/">Architecture</a>
       <a class="gh" href="https://github.com/chadixearth/gorus">Star on GitHub</a>
@@ -164,6 +166,14 @@ gorus model pull minishlab/potion-base-8M
 claude mcp add gorus --scope user -- gorus mcp</code></pre>
   </div>
 
+  <p>Prefer a plugin? With the <code>gorus</code> binary on your <code>PATH</code>, these two commands inside Claude Code install the MCP server and the automatic-recall hooks together:</p>
+
+  <div class="codeblock">
+    <div class="lbl"><span>Claude Code plugin (MCP server + hooks)</span><button class="copy" type="button" data-target="c5">Copy</button></div>
+    <pre><code id="c5">/plugin marketplace add chadixearth/gorus
+/plugin install gorus@gorus</code></pre>
+  </div>
+
   <p>Restart Claude Code and run <code>/mcp</code>. You will see six tools: <code>memory_search</code>, <code>memory_store</code>, <code>memory_forget</code>, <code>memory_related</code>, <code>memory_get</code>, and <code>memory_stats</code>. To scope a single repo while still reading global memories, pass <code>-ns my-project</code> at the end of the command.</p>
 
   <h2>2. Import your existing Claude Code memory files</h2>
@@ -186,6 +196,9 @@ gorus stats</code></pre>
 - Never store credentials.</code></pre>
   </div>
 
+  <h2 id="automatic-recall">Automatic recall</h2>
+  <p>The <code>CLAUDE.md</code> snippet asks Claude to search before it works. <code>gorus hook</code> does the searching for it: through the <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks it adds the few memories that match each prompt, by default at most 3 and about 300 tokens, and it prints nothing when nothing is relevant. It never blocks a prompt. Setup, flags and an example of the injected context are on the <a href="../claude-code-memory-hooks/">Claude Code hooks page</a>.</p>
+
   <h2>Why it stays fast even after years of sessions</h2>
   <p>On a laptop CPU, a single write with deduplication takes <strong>1.2 ms at 10,000 memories</strong> (3.5 ms at 100,000), and full hybrid search with entity-graph expansion has a <strong>9.4 ms p95 at 100,000 memories</strong>. Because writes use an OS file lock and readers tail the append-only log, a memory added via CLI appears inside an already-running Claude Code MCP session immediately without a restart.</p>
 
@@ -200,6 +213,8 @@ gorus stats</code></pre>
     <div><strong>gorus</strong> &mdash; MIT licensed, zero-dependency Go binary by Richard Legaspi.</div>
     <div class="links">
       <a href="../">Home</a>
+      <a href="../claude-code-memory-hooks/">Auto-recall hooks</a>
+      <a href="../mcp-memory-server/">MCP memory server</a>
       <a href="../vs-mem0/">vs Mem0</a>
       <a href="../architecture/">Architecture</a>
       <a href="https://github.com/chadixearth/gorus/blob/main/GUIDE.md">Full Guide</a>

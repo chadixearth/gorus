@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to gorus. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- **Automatic recall: `gorus hook`.** A Claude Code hook that adds matching memories to every prompt, so
+  the agent does not have to remember to search. On `UserPromptSubmit` it searches memory with the prompt
+  and adds the memories that clear a relevance floor (at most 3, about 300 tokens); an unrelated prompt
+  ("yes", "run the tests") gets nothing and costs nothing. On `SessionStart` it adds a one-line note on the
+  store. It never blocks a prompt: any problem goes to stderr and the exit status stays 0. Plain text on
+  stdin works too (`-format text`), for other agents and scripts.
+- `gorus eval` now ends with an auto-recall table for every embedder. Wrapped in three prompt styles, the
+  140 answerable queries of the bundled set got a relevant memory 66% of the time, 74-94% of the added
+  memories were relevant, and unrelated prompts got nothing in 298 of 300 runs. A call takes 66-80 ms with
+  10,000 memories, process start included.
+- `Hit.Match` (in `gorus search -json` too): the query words a memory contains, weighted by rarity, an
+  absolute relevance signal that stays meaningful for long queries such as a whole prompt.
+- `-ns auto` for `gorus mcp` and `gorus hook` (and `GORUS_NS=auto`): the namespace is the name of the git
+  repository of the project (`CLAUDE_PROJECT_DIR` when Claude Code sets it, else the working directory),
+  read from the `origin` remote so every clone and worktree of a repository shares one namespace.
+- **Claude Code plugin:** `/plugin marketplace add chadixearth/gorus` then `/plugin install gorus@gorus`
+  registers the MCP server and both hooks.
+- **Gemini CLI extension:** `gemini extensions install https://github.com/chadixearth/gorus`. Releases
+  carry per-platform extension archives that include the binary.
+- **Claude Desktop bundle:** every release has `gorus.mcpb` (one macOS binary for Intel and Apple Silicon,
+  plus Windows) for a one-click install.
+- **Official MCP Registry:** every release publishes `io.github.chadixearth/gorus`.
+- `CHANGELOG.md`, `CODE_OF_CONDUCT.md`, a pull request template and Dependabot updates for GitHub Actions.
+
+### Fixed
+
+- The README listed OpenCode with the `mcpServers` config of Cursor and Claude Desktop; OpenCode uses its
+  own `mcp` key.
+
+## [0.1.2] - 2026-12-08
+
+### Added
+
+- One-line installers with SHA-256 verification (`install.sh`, `install.ps1`), a Homebrew tap
+  (`brew install chadixearth/tap/gorus`), a Docker image (`ghcr.io/chadixearth/gorus`), and manifests for
+  Glama and the MCP Registry.
+- Go 1.22 support, the gorus logo, and landing pages for Claude Code memory, the Mem0 comparison and the
+  architecture.
+
+## [0.1.1] - 2026-12-08
+
+### Fixed
+
+- Data-safety bugs in the store, importer and MCP server: a log compacted by another process could be
+  missed on Windows; a torn last line swallowed the next write; export then import lost ids, dates and
+  importance; `add -id` with an unknown id created a memory; the MCP server panicked on `expand=-1`
+  with no hits.
+- Plural acronyms ("JWTs") stay one word in the tokenizer.
+- Eval numbers and the reembed, import and backup docs.
+
+### Added
+
+- CI checks gofmt and runs the race detector; the release version comes from the tag.
+
+## [0.1.0] - 2026-12-07
+
+First public release: one static Go binary with zero dependencies that works as an MCP server and a CLI,
+hybrid BM25 + quantized vector + entity-graph search, token-budgeted output, dedup on write, a pure-Go
+Model2Vec embedder, and import of Claude Code memory files.
+
+[0.2.0]: https://github.com/chadixearth/gorus/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/chadixearth/gorus/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/chadixearth/gorus/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/chadixearth/gorus/releases/tag/v0.1.0
