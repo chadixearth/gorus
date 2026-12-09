@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Claude Code Hooks for Automatic Memory Recall — gorus</title>
-<meta name="description" content="Use Claude Code hooks to add relevant memories to every prompt with gorus hook. UserPromptSubmit and SessionStart, about 300 tokens, silent if nothing matches.">
+<meta name="description" content="Use Claude Code hooks to add relevant memories to every prompt with gorus hook. UserPromptSubmit, SessionStart and Stop, about 300 tokens, silent if nothing matches.">
 <link rel="canonical" href="https://chadixearth.github.io/gorus/claude-code-memory-hooks/">
 <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
 <meta name="author" content="Richard Legaspi">
@@ -38,7 +38,7 @@
   {
    "@type": "TechArticle",
    "headline": "Automatic Memory for Claude Code with Hooks: gorus hook",
-   "description": "How gorus hook uses the Claude Code UserPromptSubmit and SessionStart hooks to add relevant memories to every prompt without a tool call, within a small token budget.",
+   "description": "How gorus hook uses the Claude Code UserPromptSubmit, SessionStart and Stop hooks to add relevant memories to every prompt without a tool call, within a small token budget.",
    "datePublished": "2026-12-08",
    "dateModified": "2026-12-08",
    "author": {"@type": "Person", "name": "Richard Legaspi", "url": "https://github.com/chadixearth"},
@@ -47,7 +47,7 @@
   {
    "@type": "HowTo",
    "name": "Add automatic memory recall to Claude Code with gorus hooks",
-   "description": "Install gorus, register the gorus hook command for UserPromptSubmit and SessionStart, and let Claude Code receive relevant memories with each prompt.",
+   "description": "Install gorus, register the gorus hook command for UserPromptSubmit, SessionStart and Stop, and let Claude Code receive relevant memories with each prompt.",
    "tool": [
     {"@type": "HowToTool", "name": "gorus binary on your PATH"},
     {"@type": "HowToTool", "name": "Claude Code"}
@@ -64,7 +64,7 @@
      "@type": "HowToStep",
      "position": 2,
      "name": "Register the hooks",
-     "text": "Either install the Claude Code plugin with /plugin marketplace add chadixearth/gorus and /plugin install gorus@gorus, or add gorus hook as a command hook for UserPromptSubmit and SessionStart in ~/.claude/settings.json.",
+     "text": "Either install the Claude Code plugin with /plugin marketplace add chadixearth/gorus and /plugin install gorus@gorus, or add gorus hook as a command hook for UserPromptSubmit, SessionStart and Stop in ~/.claude/settings.json.",
      "url": "https://chadixearth.github.io/gorus/claude-code-memory-hooks/#setup"
     },
     {
@@ -84,7 +84,7 @@
      "name": "Do I still need the MCP server if I use the hooks?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes, if you want Claude to write memories. The hooks only read: they add relevant memories to a prompt. Saving a decision, forgetting a stale one or following links still goes through the MCP tools such as memory_store. The Claude Code plugin installs the MCP server and both hooks together."
+      "text": "Yes, if you want Claude to write memories. The recall hooks only read: they add relevant memories to a prompt. The Stop hook asks Claude to save one line after real work, but saving a decision, forgetting a stale one or following links still goes through the MCP tools such as memory_store. The Claude Code plugin installs the MCP server and all three hooks together."
      }
     },
     {
@@ -193,13 +193,14 @@ footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
   <p class="lead">An MCP memory tool only helps if the agent remembers to call it. A hook removes that step: Claude Code runs the command for you before it answers.</p>
 
   <h2 id="how">How it works</h2>
-  <p><code>gorus hook</code> reads the hook payload (JSON) that Claude Code sends on stdin and prints hook JSON on stdout, in the form <code>{"hookSpecificOutput":{"hookEventName":...,"additionalContext":"..."}}</code>. Claude Code adds <code>additionalContext</code> to the conversation. It handles two events:</p>
+  <p><code>gorus hook</code> reads the hook payload (JSON) that Claude Code sends on stdin and prints hook JSON on stdout, in the form <code>{"hookSpecificOutput":{"hookEventName":...,"additionalContext":"..."}}</code>. Claude Code adds <code>additionalContext</code> to the conversation. It handles three events:</p>
   <div class="tw">
     <table>
       <thead><tr><th>Event</th><th>What gorus adds</th></tr></thead>
       <tbody>
         <tr class="hl"><th scope="row"><code>UserPromptSubmit</code></th><td>Searches memory with the user&rsquo;s prompt and adds only memories that clear a relevance floor: by default at most 3 memories and about 300 tokens. Prints nothing when nothing is relevant, so a prompt like &ldquo;yes&rdquo; or &ldquo;run the tests&rdquo; costs zero tokens.</td></tr>
         <tr><th scope="row"><code>SessionStart</code></th><td>Adds a short note with how many memories are stored and the few most recent ones of the project namespace, so the agent knows memory exists and what was decided lately.</td></tr>
+        <tr><th scope="row"><code>Stop</code></th><td>When the turn that just ended brought the work since the last <code>memory_store</code> to 5 file edits, or ran <code>git commit</code>, asks Claude once (<code>{"decision":"block","reason":"..."}</code>) to store one dense line, or nothing if nothing is worth keeping. A turn that starts past the threshold is not asked again. <code>-nudge 0</code> or <code>GORUS_NUDGE=0</code> turns it off.</td></tr>
       </tbody>
     </table>
   </div>
@@ -209,7 +210,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
   <p>Install the <code>gorus</code> binary first, version 0.2.0 or later, and make sure it is on your <code>PATH</code> (Homebrew, the one-line installers or <code>go install</code>; see the <a href="../">home page</a>). Then pick one of two ways to register the hooks.</p>
 
   <h3 id="setup-plugin">Option 1: the Claude Code plugin</h3>
-  <p>The plugin installs the MCP server and both hooks in one step.</p>
+  <p>The plugin installs the MCP server and all three hooks in one step.</p>
   <div class="codeblock">
     <div class="lbl"><span>Inside Claude Code</span><button class="copy" type="button" data-target="c1" aria-label="Copy plugin install commands">Copy</button></div>
     <pre><code id="c1">/plugin marketplace add chadixearth/gorus
@@ -217,13 +218,14 @@ footer .links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
   </div>
 
   <h3 id="setup-manual">Option 2: edit <code>settings.json</code></h3>
-  <p>Add the command as a hook for both events in <code>~/.claude/settings.json</code>. Keep the MCP server registered separately with <code>claude mcp add gorus --scope user -- gorus mcp</code> if you want Claude to write memories.</p>
+  <p>Add the command as a hook for all three events in <code>~/.claude/settings.json</code>. Keep the MCP server registered separately with <code>claude mcp add gorus --scope user -- gorus mcp</code> if you want Claude to write memories.</p>
   <div class="codeblock">
     <div class="lbl"><span>~/.claude/settings.json</span><button class="copy" type="button" data-target="c2" aria-label="Copy settings.json hooks">Copy</button></div>
     <pre><code id="c2">{
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
-    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
   }
 }</code></pre>
   </div>
@@ -274,13 +276,13 @@ Use RS256 JWTs in AuthService; HS256 leaked via a shared CI secret</code></pre>
   <h2 id="tips">Tips</h2>
   <ul>
     <li><strong>Per-project memory.</strong> Use <code>"command": "gorus hook -ns auto"</code> so each repository searches its own namespace. Register the MCP server with <code>gorus mcp -ns auto</code> as well; both find the project through <code>CLAUDE_PROJECT_DIR</code>, so writes and recall line up. With the plugin, set <code>GORUS_NS=auto</code> in your environment instead.</li>
-    <li><strong>Keep the habit in <code>CLAUDE.md</code>.</strong> Hooks cover recall. Writing still depends on Claude calling <code>memory_store</code>; the three-line snippet on the <a href="../claude-code-memory/#c4">Claude Code memory page</a> keeps that consistent.</li>
+    <li><strong>Keep the habit in <code>CLAUDE.md</code>.</strong> Hooks cover recall, and the Stop hook reminds Claude to save after real work. Writing still depends on Claude calling <code>memory_store</code>; the three-line snippet on the <a href="../claude-code-memory/#c4">Claude Code memory page</a> keeps that consistent.</li>
     <li><strong>Other agents.</strong> <code>gorus hook -format text</code> prints plain text, which any tool that can run a command and read its output can use.</li>
   </ul>
 
   <h2 id="faq">Frequently asked questions</h2>
   <h3>Do I still need the MCP server if I use the hooks?</h3>
-  <p>Yes, if you want Claude to write memories. The hooks only read: they add relevant memories to a prompt. Saving a decision, forgetting a stale one or following links still goes through the MCP tools such as <code>memory_store</code>. The Claude Code plugin installs the MCP server and both hooks together.</p>
+  <p>Yes, if you want Claude to write memories. The recall hooks only read: they add relevant memories to a prompt. The Stop hook asks Claude to save one line after real work, but saving a decision, forgetting a stale one or following links still goes through the MCP tools such as <code>memory_store</code>. The Claude Code plugin installs the MCP server and all three hooks together.</p>
   <h3>How many tokens does gorus hook add to a prompt?</h3>
   <p>By default at most 3 memories and about 300 tokens. If no memory clears the relevance floor, <code>gorus hook</code> prints nothing, so a prompt such as &ldquo;yes&rdquo; or &ldquo;run the tests&rdquo; costs zero tokens. Change the limits with the <code>-k</code> and <code>-budget</code> flags.</p>
   <h3>Can the hook break or slow down Claude Code?</h3>

@@ -197,7 +197,7 @@ gorus stats</code></pre>
   </div>
 
   <h2 id="automatic-recall">Automatic recall</h2>
-  <p>The <code>CLAUDE.md</code> snippet asks Claude to search before it works. <code>gorus hook</code> does the searching for it: through the <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks it adds the few memories that match each prompt, by default at most 3 and about 300 tokens, and it prints nothing when nothing is relevant. It never blocks a prompt. Setup, flags and an example of the injected context are on the <a href="../claude-code-memory-hooks/">Claude Code hooks page</a>.</p>
+  <p>The <code>CLAUDE.md</code> snippet asks Claude to search before it works. <code>gorus hook</code> does the searching for it: through the <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks (and, after real work, the <code>Stop</code> hook asks Claude to save one line) it adds the few memories that match each prompt, by default at most 3 and about 300 tokens, and it prints nothing when nothing is relevant. It never blocks a prompt. Setup, flags and an example of the injected context are on the <a href="../claude-code-memory-hooks/">Claude Code hooks page</a>.</p>
 
   <h2>Why it stays fast even after years of sessions</h2>
   <p>On a laptop CPU, a single write with deduplication takes <strong>1.2 ms at 10,000 memories</strong> (3.5 ms at 100,000), and full hybrid search with entity-graph expansion has a <strong>9.4 ms p95 at 100,000 memories</strong>. Because writes use an OS file lock and readers tail the append-only log, a memory added via CLI appears inside an already-running Claude Code MCP session immediately without a restart.</p>

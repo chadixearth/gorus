@@ -28,7 +28,7 @@
   },
   "tools": [
     {"name": "memory_search", "description": "Hybrid keyword + vector search over stored memories, widened with linked memories from the entity graph, within a token budget."},
-    {"name": "memory_store", "description": "Store one dense memory; near-duplicates in the same namespace are merged."},
+    {"name": "memory_store", "description": "Store one dense memory; near-duplicates in the same namespace are merged, and supersedes marks older memories outdated (kept as history)."},
     {"name": "memory_forget", "description": "Delete memories by id."},
     {"name": "memory_related", "description": "Memories linked to one memory through shared entities or similar text."},
     {"name": "memory_get", "description": "Full text and metadata of one memory."},

@@ -146,7 +146,7 @@
      "name": "Can gorus add memories to Claude Code prompts automatically?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. gorus hook is a Claude Code hook for UserPromptSubmit and SessionStart. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt."
+      "text": "Yes. gorus hook is a Claude Code hook for UserPromptSubmit, SessionStart and Stop. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt."
      }
     },
     {
@@ -387,7 +387,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       <h2 id="h-why">Why gorus</h2>
       <p class="sub">gorus is a small, always-on memory an agent reads and writes every session. Each feature below stands on its own.</p>
       <div class="feat">
-        <article><h3>Automatic recall (hooks)</h3><p><code>gorus hook</code> plugs into the Claude Code <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks and adds the memories that match each prompt, by default at most 3 and about 300 tokens. It prints nothing when nothing is relevant. <a href="claude-code-memory-hooks/">How it works</a>.</p></article>
+        <article><h3>Automatic recall (hooks)</h3><p><code>gorus hook</code> plugs into the Claude Code <code>UserPromptSubmit</code> and <code>SessionStart</code> hooks and adds the memories that match each prompt, by default at most 3 and about 300 tokens. It prints nothing when nothing is relevant. After 5 file edits or a commit with nothing saved, the <code>Stop</code> hook asks Claude once to store one line. <a href="claude-code-memory-hooks/">How it works</a>.</p></article>
         <article><h3>Claude Code plugin</h3><p>Two <code>/plugin</code> commands install the MCP server and both hooks together. The <code>gorus</code> binary must be on your <code>PATH</code> first.</p></article>
         <article><h3>Gemini CLI and Claude Desktop</h3><p>A Gemini CLI extension (<code>gemini extensions install</code>) and a one-click <code>gorus.mcpb</code> bundle for Claude Desktop on macOS and Windows.</p></article>
         <article><h3>In the MCP Registry</h3><p>Published in the official MCP Registry as <code>io.github.chadixearth/gorus</code> on every release, which feeds the GitHub MCP registry and VS Code&rsquo;s MCP server gallery.</p></article>
@@ -510,7 +510,7 @@ claude mcp add gorus --scope user -- gorus mcp</code></pre>
       </details>
       <details class="qa">
         <summary><h3>Can gorus add memories to Claude Code prompts automatically?</h3></summary>
-        <p>Yes. gorus hook is a Claude Code hook for UserPromptSubmit and SessionStart. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt.</p>
+        <p>Yes. gorus hook is a Claude Code hook for UserPromptSubmit, SessionStart and Stop. It searches memory with your prompt and adds only the memories that clear a relevance floor, by default at most 3 and about 300 tokens, with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt.</p>
       </details>
       <details class="qa">
         <summary><h3>What is the easiest way to install gorus in Claude Code, Gemini CLI or Claude Desktop?</h3></summary>

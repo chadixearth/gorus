@@ -10,6 +10,10 @@ Long-term memory for Claude Code in one step: this plugin registers the
   An unrelated prompt ("yes", "run the tests") gets nothing and costs nothing.
 - **SessionStart hook** `gorus hook`: a one-line note on how many memories
   are stored, so Claude knows the memory is there.
+- **Stop hook** `gorus hook`: after 5 file edits or a commit with no memory
+  stored, asks Claude once to store one line, or nothing. It reads the
+  session transcript on your machine and sends nothing. `GORUS_NUDGE=0`
+  turns it off.
 
 ## Install
 

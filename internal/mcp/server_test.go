@@ -209,3 +209,51 @@ func TestPanicBecomesInternalError(t *testing.T) {
 		t.Errorf("server did not answer the ping after a panic: %v", resps[1])
 	}
 }
+
+func TestStoreSupersedes(t *testing.T) {
+	st, _ := mem.Open(t.TempDir(), mem.NewHash(256))
+	srv := &Server{Store: st, NS: "proj", Version: "test"}
+	first, _ := toolText(t, rpc(t, srv, call(1, "memory_store", `{"text":"Deploy target is AWS ECS in us-east-1 for the billing service","kind":"fact"}`))[0])
+	old := strings.TrimPrefix(first, "stored ")
+	resps := rpc(t, srv,
+		call(2, "memory_store", `{"text":"Billing service deploy target moved to GCP Cloud Run","kind":"fact","supersedes":["`+old+`"]}`),
+		call(3, "memory_search", `{"query":"billing deploy target"}`),
+		call(4, "memory_search", `{"query":"billing deploy target ECS","history":true}`),
+	)
+	if text, _ := toolText(t, resps[0]); !strings.Contains(text, "now outdated, kept as history: "+old) {
+		t.Errorf("store: %q", text)
+	}
+	if text, _ := toolText(t, resps[1]); strings.Contains(text, "AWS ECS") || !strings.Contains(text, "Cloud Run") {
+		t.Errorf("search shows the outdated memory or misses the new one: %s", text)
+	}
+	if text, _ := toolText(t, resps[2]); !strings.Contains(text, "outdated, replaced by") {
+		t.Errorf("history search: %s", text)
+	}
+}
+
+// A new memory on the subject of an existing one comes back with that one's
+// id, so the agent can supersede it; an unrelated one comes back bare.
+func TestStoreNotesSameSubject(t *testing.T) {
+	st, _ := mem.Open(t.TempDir(), mem.NewHash(256))
+	// word rarity needs a store of some size
+	for _, x := range []string{"frontend", "billing", "search", "auth", "mobile", "infra", "docs", "analytics"} {
+		for i := range 4 {
+			if _, err := st.Add(mem.Memory{Text: fmt.Sprintf("The %s team runbook step %d lives in the %s wiki", x, i, x)}, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	srv := &Server{Store: st, NS: "proj", Version: "test"}
+	first, _ := toolText(t, rpc(t, srv, call(1, "memory_store", `{"text":"The orders service database is Postgres 14 on AWS RDS"}`))[0])
+	old := strings.TrimPrefix(first, "stored ")
+	resps := rpc(t, srv,
+		call(2, "memory_store", `{"text":"The orders service database moved to Postgres 16 on Neon"}`),
+		call(3, "memory_store", `{"text":"The marketing site uses Astro with Tailwind typography"}`),
+	)
+	if text, _ := toolText(t, resps[0]); !strings.Contains(text, "["+old+"]") || !strings.Contains(text, "supersedes") {
+		t.Errorf("no same-subject note: %q", text)
+	}
+	if text, _ := toolText(t, resps[1]); strings.Contains(text, "\n") {
+		t.Errorf("unrelated memory got a note: %q", text)
+	}
+}

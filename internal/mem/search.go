@@ -20,6 +20,9 @@ type Query struct {
 	Kinds  []string // any of
 	Tags   []string // all of
 	Expand int      // extra graph neighbours to append
+	// History includes memories a newer one replaced (see Memory.By), which
+	// are skipped by default.
+	History bool
 }
 
 type Hit struct {
@@ -148,7 +151,7 @@ func parallelTop(n, k int, fn func(i int, t *topk)) []scored {
 }
 
 func (s *Store) matches(d *doc, q *Query) bool {
-	if !d.alive {
+	if !d.alive || (d.m.Outdated() && !q.History) {
 		return false
 	}
 	if q.NS != "" && q.NS != "*" && d.m.NS != "" && d.m.NS != q.NS {
@@ -616,6 +619,9 @@ func RenderQuery(hits []Hit, query string, budget, maxChars int) string {
 			e.WriteString(" #" + t)
 		}
 		fmt.Fprintf(&e, " · %s · %.2f", time.Unix(lastTouch(m), 0).Format("2006-01-02"), h.Score)
+		if m.Outdated() {
+			e.WriteString(" · outdated, replaced by " + m.By)
+		}
 		if h.Via != "" {
 			e.WriteString(" · " + h.Via)
 		}

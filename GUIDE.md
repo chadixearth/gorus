@@ -167,18 +167,20 @@ The server sends agents these instructions on connect: search before non-trivial
 
 ### Automatic recall with hooks
 
-An MCP server helps only when the agent decides to search. `gorus hook` searches for it. Claude Code runs the hook on two events and adds what it prints to the conversation:
+An MCP server helps only when the agent decides to search. `gorus hook` searches for it. Claude Code runs the hook on three events:
 
 - **UserPromptSubmit**: gorus searches memory with the prompt and adds the memories that clear a relevance floor: at most 3, about 300 tokens. When none does, it prints nothing, and the prompt costs no extra tokens.
 - **SessionStart**: a one-line note, such as *"gorus long-term memory holds 240 memories (31 in namespace shop); memory_search finds them and memory_store saves new ones."* With a namespace set, it also lists the three most recent memories of that namespace.
+- **Stop**: when the turn that just ended brought the work since the last `memory_store` to 5 file edits (Edit, Write, MultiEdit, NotebookEdit), or the turn ran `git commit`, the hook asks the agent to go on and store one dense line, or nothing if nothing is worth keeping. It asks once per stretch of work: a turn that starts past the threshold is not asked again, and storing a memory starts the count over. `-nudge 10` asks later; `-nudge 0` or `GORUS_NUDGE=0` turns it off. gorus does not run a model to extract facts from the conversation; the agent that did the work chooses the line, which keeps the store small.
 
-The plugin installs both hooks. To set them up by hand, add this to `~/.claude/settings.json` (or a project's `.claude/settings.json`):
+The plugin installs all three hooks. To set them up by hand, add this to `~/.claude/settings.json` (or a project's `.claude/settings.json`):
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
   }
 }
 ```
@@ -316,10 +318,10 @@ Flags can come before or after the positional arguments. Ids accept any unique p
 | `import <path>...` | Import `.md`, `.txt`, `.jsonl` files or folders. | `-ns` `-kind` `-chunk 1200` |
 | `export` | Write every memory as JSONL (backup or migration), to stdout or to a file. | `-o <file>` |
 | `stats` | Counts, index size, embedder, load time and source (log or snapshot). | |
-| `compact` | Rewrite the log without superseded or deleted lines. | |
+| `compact` | Rewrite the log without overwritten or deleted lines. Outdated memories stay. | |
 | `reembed` | Compute vectors for memories that have none: needed after switching to an HTTP embedder. | |
 | `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`; `auto` = the project's git repository) |
-| `hook` | Claude Code hook: reads the hook payload (or plain text) on stdin and prints the memories that match the prompt, or a note at session start. Always exits 0. See [Automatic recall with hooks](#automatic-recall-with-hooks). | `-ns` `-k 3` `-budget 300` `-min 2` `-format claude\|text` |
+| `hook` | Claude Code hook: reads the hook payload (or plain text) on stdin and prints the memories that match the prompt, a note at session start, or a request to store a memory at Stop. Always exits 0. See [Automatic recall with hooks](#automatic-recall-with-hooks). | `-ns` `-k 3` `-budget 300` `-min 2` `-nudge 5` `-format claude\|text` |
 | `model pull <repo>` | Download and convert a Model2Vec model. | `-use=true` |
 | `model use <spec>` | Set the active embedder: `hash`, `model:<name or path>`, `http`. | |
 | `model list` | Active embedder and installed models. | |
@@ -357,7 +359,8 @@ Retrieval can only return what was written. What works best:
 - **Name the things.** Include identifiers, file paths, service names and error codes (`ECONNRESET`, `src/lib/auth.ts`, `BillingGateway`). They become entities that link memories and are matched exactly.
 - **Say where it came from.** Pass `source`: a commit, PR or file, so the memory can be checked later.
 - **Use `kind` consistently**, so `-kind decision` finds every decision.
-- **Update, don't pile up.** Pass `-id` (or `id`) when a fact changes. Near-duplicates are merged automatically anyway.
+- **Update, don't pile up.** Pass `-id` (or `id`) to fix a memory's wording. Near-duplicates are merged automatically anyway.
+- **Supersede when a fact changes.** "We moved from AWS to GCP" goes in a new memory with `supersedes` (`-supersedes` on the command line) set to the old memory's id. The old one is kept as history, marked outdated, and search skips it; `history: true` (`-history`) shows it. When a new memory looks like an existing one, `memory_store` names it in its reply so the agent can decide.
 - **Forget stale facts.** A wrong memory is worse than none.
 - **Never store secrets.** The log is plain text.
 

@@ -5,6 +5,21 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Temporal history.** `memory_store` takes `supersedes` (`gorus add -supersedes id,id`): when a fact
+  changes ("we moved from AWS to GCP"), the old memory stays in the log, marked outdated with the id of its
+  replacement and the time, instead of being overwritten or left to contradict the new one. Search, the
+  hook and `list` skip outdated memories; `memory_search` with `history: true` (`gorus search -history`)
+  returns them, marked. `memory_store` names up to two existing memories on the same subject (most of the
+  new memory's rare words) so the agent can supersede them; on the eval corpus that happens for 18 of 240
+  memories. `gorus stats` counts outdated memories. The index snapshot format changes, so the first start
+  rebuilds it from the log.
+- **The Stop hook asks for a memory after real work.** When a turn brings the work since the last
+  `memory_store` to 5 file edits, or runs `git commit`, `gorus hook` asks the agent once to store one dense
+  line, or nothing if nothing is worth keeping. A turn that starts past the threshold is not asked again.
+  `-nudge N` changes the threshold and `-nudge 0` or `GORUS_NUDGE=0` turns it off. The plugin installs it.
+
 ### Fixed
 
 - **The Windows installer updates a running gorus.** `install.ps1` stopped with "Could not replace

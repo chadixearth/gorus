@@ -332,7 +332,7 @@ args = ["mcp"]</code></pre>
       <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
       <tbody>
         <tr class="hl"><th scope="row"><code>memory_search</code></th><td>Hybrid BM25 + vector + entity-graph search, returned within a token budget.</td></tr>
-        <tr><th scope="row"><code>memory_store</code></th><td>Saves one memory. Near-duplicates in the same namespace are merged automatically.</td></tr>
+        <tr><th scope="row"><code>memory_store</code></th><td>Saves one memory. Near-duplicates in the same namespace are merged automatically. <code>supersedes</code> marks older memories outdated: they are kept as history and search skips them.</td></tr>
         <tr><th scope="row"><code>memory_forget</code></th><td>Drops a stale memory by id.</td></tr>
         <tr><th scope="row"><code>memory_related</code></th><td>Follows entity links from a memory id to related memories.</td></tr>
         <tr><th scope="row"><code>memory_get</code></th><td>Fetches a memory by id.</td></tr>

@@ -27,7 +27,7 @@ const (
 	snapMagic    = "GORUSIX1"
 	snapTrailer  = "END!"
 	snapTail     = 4 + len(snapTrailer) // CRC-32C of the body, then the trailer
-	indexVersion = 5                    // bump when tokenization or index layout changes
+	indexVersion = 6                    // bump when tokenization or index layout changes
 )
 
 func (s *Store) snapSig() string {
@@ -118,6 +118,12 @@ func (s *Store) saveSnapshot() error {
 		w.str(m.Source)
 		w.str(m.Vec)
 		w.str(m.Model)
+		w.u32(uint32(len(m.Replaces)))
+		for _, id := range m.Replaces {
+			w.str(id)
+		}
+		w.str(m.By)
+		w.u64(uint64(m.Until))
 		w.u32(uint32(d.dl))
 		w.u64(d.hash)
 		w.u32(uint32(len(d.terms)))
@@ -254,6 +260,13 @@ func (s *Store) loadSnapshot() (err error) {
 		m.Importance = int(r.u32())
 		m.Created, m.Updated = int64(r.u64()), int64(r.u64())
 		m.Source, m.Vec, m.Model = r.str(), r.str(), r.str()
+		if nr := int(r.u32()); nr > 0 {
+			m.Replaces = make([]string, nr)
+			for j := range m.Replaces {
+				m.Replaces[j] = r.str()
+			}
+		}
+		m.By, m.Until = r.str(), int64(r.u64())
 		d := &doc{m: m, alive: true, vi: -1, dl: int32(r.u32()), hash: r.u64()}
 		d.terms = make([]uint32, 0, r.u32())
 		d.ents = make([]uint32, 0, r.u32())

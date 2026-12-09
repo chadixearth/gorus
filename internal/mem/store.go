@@ -34,7 +34,17 @@ type Memory struct {
 	Source     string   `json:"src,omitempty"`
 	Vec        string   `json:"vec,omitempty"`   // base64 float32, only for non-local embedders
 	Model      string   `json:"model,omitempty"` // embedder that produced Vec
+
+	// Temporal history. A memory that a newer one replaces stays in the log
+	// with By and Until set, so the history is kept, but search, recall and
+	// list skip it unless they ask for history.
+	Replaces []string `json:"replaces,omitempty"` // ids of the memories this one made outdated
+	By       string   `json:"by,omitempty"`       // id of the memory that made this one outdated
+	Until    int64    `json:"until,omitempty"`    // when it became outdated
 }
+
+// Outdated reports whether a newer memory replaced m.
+func (m *Memory) Outdated() bool { return m.By != "" }
 
 // record is one line of the append-only log: a put (Memory) or a delete.
 type record struct {
@@ -647,13 +657,15 @@ func (s *Store) embedOne(text string) ([]float32, error) {
 }
 
 type AddResult struct {
-	ID      string
-	Deduped bool // merged into an existing near-identical memory
-	Updated bool // explicit update of an existing id
+	ID         string
+	Deduped    bool     // merged into an existing near-identical memory
+	Updated    bool     // explicit update of an existing id
+	Superseded []string // full ids of the memories it made outdated
 }
 
 func merge(m *Memory, old *Memory, now int64) {
 	m.ID, m.Created, m.Updated = old.ID, old.Created, now
+	m.Replaces = normTags(append(append([]string{}, old.Replaces...), m.Replaces...))
 	m.Tags = normTags(append(append([]string{}, old.Tags...), m.Tags...))
 	m.Importance = max(m.Importance, old.Importance)
 	if m.Kind == "" {
@@ -669,8 +681,13 @@ func merge(m *Memory, old *Memory, now int64) {
 // (newest wording wins, tags are merged) instead of adding a duplicate.
 //
 // With an ID (or a unique prefix of one) it updates that memory: the text is
-// replaced and every field left empty keeps its value. An ID that names no
-// memory, or more than one, is an error.
+// replaced and every field left empty keeps its value; with Replaces, an
+// empty text keeps the text too. An ID that names no memory, or more than
+// one, is an error.
+//
+// Replaces names memories (ids or unique prefixes) that this one makes
+// outdated: they stay in the log as history, marked By this memory, and
+// search skips them from then on.
 func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -678,20 +695,44 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 		return AddResult{}, err
 	}
 	m := in
-	m.Vec, m.Model = "", ""
-	if err := normalizeMemory(&m); err != nil {
-		return AddResult{}, err
-	}
-	now := time.Now().Unix()
-	var res AddResult
-	var vec []float32
+	m.Vec, m.Model, m.By, m.Until = "", "", "", 0
+	var old *Memory
 	if m.ID != "" {
 		slot, err := s.resolve(m.ID)
 		if err != nil {
 			return AddResult{}, err
 		}
-		old := s.docs[slot].m
+		old = s.docs[slot].m
+		if strings.TrimSpace(m.Text) == "" && len(m.Replaces) > 0 {
+			m.Text = old.Text
+		}
+	}
+	if err := normalizeMemory(&m); err != nil {
+		return AddResult{}, err
+	}
+	now := time.Now().Unix()
+	var res AddResult
+	replaced := map[int32]bool{}
+	m.Replaces = nil
+	for _, id := range in.Replaces {
+		if id = strings.TrimSpace(id); id == "" {
+			continue
+		}
+		slot, err := s.resolve(id)
+		if err != nil {
+			return AddResult{}, err
+		}
+		if old != nil && s.docs[slot].m == old {
+			return AddResult{}, fmt.Errorf("memory %s cannot replace itself", old.ID)
+		}
+		replaced[slot] = true
+		m.Replaces = append(m.Replaces, s.docs[slot].m.ID)
+	}
+	var vec []float32
+	if old != nil {
 		m.ID, m.Created, m.Updated = old.ID, old.Created, now
+		m.By, m.Until = old.By, old.Until
+		m.Replaces = normTags(append(append([]string{}, old.Replaces...), m.Replaces...))
 		if m.NS == "" {
 			m.NS = old.NS
 		}
@@ -711,7 +752,13 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 	} else {
 		m.Created = now
 		if dedup {
-			if slot, ok := s.byHsh[textHash(m.NS, m.Text)]; ok && s.docs[slot].alive {
+			// an outdated memory, or one this memory replaces, is history:
+			// restating its text adds a new current memory instead
+			current := func(slot int32) bool {
+				d := s.docs[slot]
+				return d.alive && !d.m.Outdated() && !replaced[slot]
+			}
+			if slot, ok := s.byHsh[textHash(m.NS, m.Text)]; ok && current(slot) {
 				merge(&m, s.docs[slot].m, now)
 				res.Deduped = true
 			} else {
@@ -721,7 +768,9 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 				}
 				vec = v
 				ns := m.NS
-				if near := s.vectorTop(v, 1, s.emb.DedupSim(), func(d *doc) bool { return d.m.NS == ns }); len(near) > 0 {
+				if near := s.vectorTop(v, 1, s.emb.DedupSim(), func(d *doc) bool {
+					return d.m.NS == ns && !d.m.Outdated() && !replaced[s.byID[d.m.ID]]
+				}); len(near) > 0 {
 					merge(&m, s.docs[near[0].slot].m, now)
 					res.Deduped = true
 				}
@@ -742,7 +791,19 @@ func (s *Store) Add(in Memory, dedup bool) (AddResult, error) {
 		m.Vec, m.Model = encodeVec(vec), s.emb.Name()
 	}
 	res.ID = m.ID
-	return res, s.appendRecords([]record{{Memory: &m}})
+	recs := []record{{Memory: &m}}
+	for _, id := range m.Replaces {
+		slot, ok := s.byID[id]
+		if !ok || !replaced[slot] {
+			continue // replaced earlier, kept from the stored memory
+		}
+		o := *s.docs[slot].m
+		o.Tags = append([]string(nil), o.Tags...)
+		o.By, o.Until = m.ID, now
+		recs = append(recs, record{Memory: &o})
+		res.Superseded = append(res.Superseded, o.ID)
+	}
+	return res, s.appendRecords(recs)
 }
 
 // AddBatch stores many memories with one write. Exact duplicates (against the
@@ -834,6 +895,7 @@ func public(m *Memory) *Memory {
 	c := *m
 	c.Vec = ""
 	c.Tags = append([]string(nil), m.Tags...)
+	c.Replaces = append([]string(nil), m.Replaces...)
 	return &c
 }
 
@@ -909,7 +971,7 @@ func (s *Store) List(ns, kind string, n int) ([]*Memory, error) {
 	return out, nil
 }
 
-func lastTouch(m *Memory) int64 { return max(m.Created, m.Updated) }
+func lastTouch(m *Memory) int64 { return max(m.Created, m.Updated, m.Until) }
 
 // Compact rewrites the log with only live memories.
 func (s *Store) Compact() (before, after int64, err error) {
@@ -1099,6 +1161,7 @@ func (s *Store) Reembed() (int, error) {
 
 type Stats struct {
 	Memories     int            `json:"memories"`
+	Outdated     int            `json:"outdated,omitempty"` // memories a newer one replaced, kept as history
 	Namespaces   map[string]int `json:"namespaces"`
 	Kinds        map[string]int `json:"kinds"`
 	Terms        int            `json:"terms"`
@@ -1135,6 +1198,9 @@ func (s *Store) Stats() (Stats, error) {
 	}
 	for _, d := range s.docs {
 		if d.alive {
+			if d.m.Outdated() {
+				st.Outdated++
+			}
 			ns := d.m.NS
 			if ns == "" {
 				ns = "(global)"

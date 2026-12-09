@@ -159,13 +159,16 @@ To update later, re-run the installer, run `go install` again, or download the n
 
 An MCP server helps only when the agent remembers to call it. `gorus hook` removes that step. Claude Code runs it on every prompt; gorus searches memory with the prompt and adds the memories that clear a relevance floor (at most 3, about 300 tokens) before Claude reads it. When nothing matches, the hook prints nothing, so "yes" or "run the tests" costs no tokens. At session start it adds a one-line note that the memory exists. It never blocks a prompt.
 
+Saving works the same way. When a turn ends after real work (5 file edits, or a commit) and the agent stored no memory since, the `Stop` hook asks it once to store one dense line, or nothing if nothing is worth keeping. gorus does not run a model to pull facts out of the chat, as Mem0 does: the agent that did the work picks the one line, so the store stays small. `GORUS_NUDGE=0` turns this off.
+
 The plugin above sets it up. To do it by hand, add this to `~/.claude/settings.json`:
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
   }
 }
 ```
@@ -260,7 +263,7 @@ plugins/gorus/           Claude Code plugin (MCP server + hooks), listed by .cla
 gemini-extension.json    Gemini CLI extension manifest; packaging/mcpb/ holds the Claude Desktop bundle manifest
 ```
 
-Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line; superseded and deleted lines are removed by `gorus compact`, which also runs on its own once the log is mostly dead lines. The log is plain text: you can read, grep or back it up.
+Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line; overwritten and deleted lines are removed by `gorus compact`, which also runs on its own once the log is mostly dead lines. The log is plain text: you can read, grep or back it up.
 
 Full documentation: **[GUIDE.md](GUIDE.md)** (install, Claude Code setup, every command and MCP tool, embedders, import, maintenance, eval, troubleshooting).
 
@@ -362,7 +365,10 @@ Mem0 uses an LLM to extract and update memories and stores them in a vector data
 Yes. All processes use the same log file, guarded by an OS file lock. A memory written by the CLI or by another agent shows up in a running MCP server without a restart. Namespaces (`-ns <project>`) keep projects apart while still sharing global memories.
 
 ### Where are memories stored, and can I read them?
-In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export -o backup.jsonl` writes the live memories and `gorus import backup.jsonl` restores them with their ids and dates; `gorus compact` removes superseded lines.
+In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export -o backup.jsonl` writes the live memories and `gorus import backup.jsonl` restores them with their ids and dates; `gorus compact` removes overwritten and deleted lines.
+
+### What happens when a fact changes?
+Store the new fact with `supersedes` set to the old memory's id (`gorus add -supersedes <id> "..."` on the command line). The old memory stays in the log, marked as outdated and pointing to its replacement, so the history is kept, but search, the hook and `list` no longer return it. `memory_search` with `history: true` (or `gorus search -history`) shows it again. When a new memory shares most of its rare words with an existing one, `memory_store` names that memory in its reply, so the agent can mark it outdated.
 
 ### Can I import my existing Claude Code memory files?
 Yes. `gorus import ~/.claude/projects/<project>/memory -ns <project>` reads Markdown memory files (frontmatter aware), plain text and JSONL. Exact duplicates are skipped on import, so running it twice is safe.
@@ -374,7 +380,7 @@ On a Ryzen 5 7535HS laptop, a full hybrid search over 100,000 memories has a p95
 Any client that launches stdio MCP servers: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI, OpenCode and others. It supports MCP protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25, and it is published in the official MCP Registry as `io.github.chadixearth/gorus`.
 
 ### Can gorus add memories to Claude Code prompts automatically?
-Yes. `gorus hook` is a Claude Code hook for `UserPromptSubmit` and `SessionStart`. It searches memory with each prompt and adds only the memories that clear a relevance floor (by default at most 3, about 300 tokens), with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt. The plugin (`/plugin marketplace add chadixearth/gorus`, then `/plugin install gorus@gorus`) sets it up together with the MCP server.
+Yes. `gorus hook` is a Claude Code hook for `UserPromptSubmit`, `SessionStart` and `Stop`. It searches memory with each prompt and adds only the memories that clear a relevance floor (by default at most 3, about 300 tokens), with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt. The plugin (`/plugin marketplace add chadixearth/gorus`, then `/plugin install gorus@gorus`) sets it up together with the MCP server.
 
 ### How do I install gorus in Gemini CLI or Claude Desktop?
 Gemini CLI: `gemini extensions install https://github.com/chadixearth/gorus`. The release archives include the binary, so nothing else is needed. Claude Desktop on macOS or Windows: download `gorus.mcpb` from the [latest release](https://github.com/chadixearth/gorus/releases/latest) and open it.

@@ -158,13 +158,16 @@ To update later, re-run the installer, run `go install` again, or download the n
 
 An MCP server helps only when the agent remembers to call it. `gorus hook` removes that step. Claude Code runs it on every prompt; gorus searches memory with the prompt and adds the memories that clear a relevance floor (at most 3, about 300 tokens) before Claude reads it. When nothing matches, the hook prints nothing, so "yes" or "run the tests" costs no tokens. At session start it adds a one-line note that the memory exists. It never blocks a prompt.
 
+Saving works the same way. When a turn ends after real work (5 file edits, or a commit) and the agent stored no memory since, the `Stop` hook asks it once to store one dense line, or nothing if nothing is worth keeping. gorus does not run a model to pull facts out of the chat, as Mem0 does: the agent that did the work picks the one line, so the store stays small. `GORUS_NUDGE=0` turns this off.
+
 The plugin above sets it up. To do it by hand, add this to `~/.claude/settings.json`:
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
   }
 }
 ```
@@ -259,7 +262,7 @@ plugins/gorus/           Claude Code plugin (MCP server + hooks), listed by .cla
 gemini-extension.json    Gemini CLI extension manifest; packaging/mcpb/ holds the Claude Desktop bundle manifest
 ```
 
-Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line; superseded and deleted lines are removed by `gorus compact`, which also runs on its own once the log is mostly dead lines. The log is plain text: you can read, grep or back it up.
+Storage is one file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line; overwritten and deleted lines are removed by `gorus compact`, which also runs on its own once the log is mostly dead lines. The log is plain text: you can read, grep or back it up.
 
 Full documentation: **[GUIDE.md](https://github.com/chadixearth/gorus/blob/main/GUIDE.md)** (install, Claude Code setup, every command and MCP tool, embedders, import, maintenance, eval, troubleshooting).
 
@@ -361,7 +364,10 @@ Mem0 uses an LLM to extract and update memories and stores them in a vector data
 Yes. All processes use the same log file, guarded by an OS file lock. A memory written by the CLI or by another agent shows up in a running MCP server without a restart. Namespaces (`-ns <project>`) keep projects apart while still sharing global memories.
 
 ### Where are memories stored, and can I read them?
-In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export -o backup.jsonl` writes the live memories and `gorus import backup.jsonl` restores them with their ids and dates; `gorus compact` removes superseded lines.
+In one plain-text file, `~/.gorus/memories.jsonl` (set `GORUS_HOME` to move it). Each write appends a line, so you can read, grep, diff or back it up with ordinary tools. `gorus export -o backup.jsonl` writes the live memories and `gorus import backup.jsonl` restores them with their ids and dates; `gorus compact` removes overwritten and deleted lines.
+
+### What happens when a fact changes?
+Store the new fact with `supersedes` set to the old memory's id (`gorus add -supersedes <id> "..."` on the command line). The old memory stays in the log, marked as outdated and pointing to its replacement, so the history is kept, but search, the hook and `list` no longer return it. `memory_search` with `history: true` (or `gorus search -history`) shows it again. When a new memory shares most of its rare words with an existing one, `memory_store` names that memory in its reply, so the agent can mark it outdated.
 
 ### Can I import my existing Claude Code memory files?
 Yes. `gorus import ~/.claude/projects/<project>/memory -ns <project>` reads Markdown memory files (frontmatter aware), plain text and JSONL. Exact duplicates are skipped on import, so running it twice is safe.
@@ -373,7 +379,7 @@ On a Ryzen 5 7535HS laptop, a full hybrid search over 100,000 memories has a p95
 Any client that launches stdio MCP servers: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI, OpenCode and others. It supports MCP protocol versions 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25, and it is published in the official MCP Registry as `io.github.chadixearth/gorus`.
 
 ### Can gorus add memories to Claude Code prompts automatically?
-Yes. `gorus hook` is a Claude Code hook for `UserPromptSubmit` and `SessionStart`. It searches memory with each prompt and adds only the memories that clear a relevance floor (by default at most 3, about 300 tokens), with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt. The plugin (`/plugin marketplace add chadixearth/gorus`, then `/plugin install gorus@gorus`) sets it up together with the MCP server.
+Yes. `gorus hook` is a Claude Code hook for `UserPromptSubmit`, `SessionStart` and `Stop`. It searches memory with each prompt and adds only the memories that clear a relevance floor (by default at most 3, about 300 tokens), with no tool call. When nothing is relevant it prints nothing, and it never blocks a prompt. The plugin (`/plugin marketplace add chadixearth/gorus`, then `/plugin install gorus@gorus`) sets it up together with the MCP server.
 
 ### How do I install gorus in Gemini CLI or Claude Desktop?
 Gemini CLI: `gemini extensions install https://github.com/chadixearth/gorus`. The release archives include the binary, so nothing else is needed. Claude Desktop on macOS or Windows: download `gorus.mcpb` from the [latest release](https://github.com/chadixearth/gorus/releases/latest) and open it.
@@ -561,18 +567,20 @@ The server sends agents these instructions on connect: search before non-trivial
 
 ### Automatic recall with hooks
 
-An MCP server helps only when the agent decides to search. `gorus hook` searches for it. Claude Code runs the hook on two events and adds what it prints to the conversation:
+An MCP server helps only when the agent decides to search. `gorus hook` searches for it. Claude Code runs the hook on three events:
 
 - **UserPromptSubmit**: gorus searches memory with the prompt and adds the memories that clear a relevance floor: at most 3, about 300 tokens. When none does, it prints nothing, and the prompt costs no extra tokens.
 - **SessionStart**: a one-line note, such as *"gorus long-term memory holds 240 memories (31 in namespace shop); memory_search finds them and memory_store saves new ones."* With a namespace set, it also lists the three most recent memories of that namespace.
+- **Stop**: when the turn that just ended brought the work since the last `memory_store` to 5 file edits (Edit, Write, MultiEdit, NotebookEdit), or the turn ran `git commit`, the hook asks the agent to go on and store one dense line, or nothing if nothing is worth keeping. It asks once per stretch of work: a turn that starts past the threshold is not asked again, and storing a memory starts the count over. `-nudge 10` asks later; `-nudge 0` or `GORUS_NUDGE=0` turns it off. gorus does not run a model to extract facts from the conversation; the agent that did the work chooses the line, which keeps the store small.
 
-The plugin installs both hooks. To set them up by hand, add this to `~/.claude/settings.json` (or a project's `.claude/settings.json`):
+The plugin installs all three hooks. To set them up by hand, add this to `~/.claude/settings.json` (or a project's `.claude/settings.json`):
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "gorus hook" }] }]
   }
 }
 ```
@@ -710,10 +718,10 @@ Flags can come before or after the positional arguments. Ids accept any unique p
 | `import <path>...` | Import `.md`, `.txt`, `.jsonl` files or folders. | `-ns` `-kind` `-chunk 1200` |
 | `export` | Write every memory as JSONL (backup or migration), to stdout or to a file. | `-o <file>` |
 | `stats` | Counts, index size, embedder, load time and source (log or snapshot). | |
-| `compact` | Rewrite the log without superseded or deleted lines. | |
+| `compact` | Rewrite the log without overwritten or deleted lines. Outdated memories stay. | |
 | `reembed` | Compute vectors for memories that have none: needed after switching to an HTTP embedder. | |
 | `mcp` (alias `serve`) | Run the MCP stdio server. | `-ns` (default `$GORUS_NS`; `auto` = the project's git repository) |
-| `hook` | Claude Code hook: reads the hook payload (or plain text) on stdin and prints the memories that match the prompt, or a note at session start. Always exits 0. See [Automatic recall with hooks](#automatic-recall-with-hooks). | `-ns` `-k 3` `-budget 300` `-min 2` `-format claude\|text` |
+| `hook` | Claude Code hook: reads the hook payload (or plain text) on stdin and prints the memories that match the prompt, a note at session start, or a request to store a memory at Stop. Always exits 0. See [Automatic recall with hooks](#automatic-recall-with-hooks). | `-ns` `-k 3` `-budget 300` `-min 2` `-nudge 5` `-format claude\|text` |
 | `model pull <repo>` | Download and convert a Model2Vec model. | `-use=true` |
 | `model use <spec>` | Set the active embedder: `hash`, `model:<name or path>`, `http`. | |
 | `model list` | Active embedder and installed models. | |
@@ -751,7 +759,8 @@ Retrieval can only return what was written. What works best:
 - **Name the things.** Include identifiers, file paths, service names and error codes (`ECONNRESET`, `src/lib/auth.ts`, `BillingGateway`). They become entities that link memories and are matched exactly.
 - **Say where it came from.** Pass `source`: a commit, PR or file, so the memory can be checked later.
 - **Use `kind` consistently**, so `-kind decision` finds every decision.
-- **Update, don't pile up.** Pass `-id` (or `id`) when a fact changes. Near-duplicates are merged automatically anyway.
+- **Update, don't pile up.** Pass `-id` (or `id`) to fix a memory's wording. Near-duplicates are merged automatically anyway.
+- **Supersede when a fact changes.** "We moved from AWS to GCP" goes in a new memory with `supersedes` (`-supersedes` on the command line) set to the old memory's id. The old one is kept as history, marked outdated, and search skips it; `history: true` (`-history`) shows it. When a new memory looks like an existing one, `memory_store` names it in its reply so the agent can decide.
 - **Forget stale facts.** A wrong memory is worse than none.
 - **Never store secrets.** The log is plain text.
 

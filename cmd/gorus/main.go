@@ -38,8 +38,9 @@ const usage = `gorus - fast memory for AI agents
 
 usage: gorus <command> [args] [flags]
 
-  add <text|->        store a memory (-kind -tags a,b -imp 1-5 -ns -id <update> -src -no-dedup)
-  search <query>      hybrid search (-k 5 -ns -kind -tags -budget 800 -max 700 -expand 2 -json)
+  add <text|->        store a memory (-kind -tags a,b -imp 1-5 -ns -id <update> -src -no-dedup
+                      -supersedes id,id: mark older memories outdated, kept as history)
+  search <query>      hybrid search (-k 5 -ns -kind -tags -budget 800 -max 700 -expand 2 -history -json)
   get <id>            show one memory (a 4+ char id prefix works)
   related <id>        memories linked by shared entities or similar text (-k 5 -ns)
   forget <id>...      delete memories
@@ -213,6 +214,7 @@ func run(cmd string, args []string) error {
 		id := fs.String("id", "", "update this id")
 		src := fs.String("src", "", "source")
 		noDedup := fs.Bool("no-dedup", false, "always add a new memory")
+		supersedes := fs.String("supersedes", "", "comma-separated ids this memory makes outdated")
 		text := strings.Join(parse(fs, args), " ")
 		if text == "-" {
 			b, err := io.ReadAll(bufio.NewReader(os.Stdin))
@@ -226,7 +228,7 @@ func run(cmd string, args []string) error {
 			return err
 		}
 		res, err := st.Add(mem.Memory{Text: text, Kind: *kind, Tags: splitList(*tags), Importance: *imp,
-			NS: *ns, ID: *id, Source: *src}, !*noDedup)
+			NS: *ns, ID: *id, Source: *src, Replaces: splitList(*supersedes)}, !*noDedup)
 		if err != nil {
 			return err
 		}
@@ -237,6 +239,9 @@ func run(cmd string, args []string) error {
 			fmt.Println("merged into existing", res.ID)
 		default:
 			fmt.Println("stored", res.ID)
+		}
+		if len(res.Superseded) > 0 {
+			fmt.Println("now outdated, kept as history:", strings.Join(res.Superseded, ", "))
 		}
 		return nil
 
@@ -249,6 +254,7 @@ func run(cmd string, args []string) error {
 		expand := fs.Int("expand", 2, "graph neighbours to add")
 		maxChars := fs.Int("max", 700, "max characters per memory; long ones keep the sentences that match (0 = full)")
 		asJSON := fs.Bool("json", false, "JSON output")
+		history := fs.Bool("history", false, "also return outdated memories")
 		query := strings.Join(parse(fs, args), " ")
 		if query == "" {
 			return fmt.Errorf("search needs a query")
@@ -258,7 +264,7 @@ func run(cmd string, args []string) error {
 			return err
 		}
 		t := time.Now()
-		hits, err := st.Search(mem.Query{Text: query, NS: *ns, K: *k, Kinds: splitList(*kind), Tags: splitList(*tags), Expand: *expand})
+		hits, err := st.Search(mem.Query{Text: query, NS: *ns, K: *k, Kinds: splitList(*kind), Tags: splitList(*tags), Expand: *expand, History: *history})
 		if err != nil {
 			return err
 		}
@@ -438,6 +444,9 @@ func run(cmd string, args []string) error {
 			return err
 		}
 		fmt.Printf("memories   %d (%d log lines, %s on disk)\n", s.Memories, s.LogLines, human(s.FileBytes))
+		if s.Outdated > 0 {
+			fmt.Printf("outdated   %d, replaced by newer memories and kept as history\n", s.Outdated)
+		}
 		fmt.Printf("index      %d terms, %d entities\n", s.Terms, s.Entities)
 		fmt.Printf("embedder   %s", s.Embedder)
 		if s.StaleVectors > 0 {

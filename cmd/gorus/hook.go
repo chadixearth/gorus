@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/chadixearth/gorus/internal/mem"
@@ -15,22 +16,28 @@ import (
 
 // hookPayload is the part of a Claude Code hook's stdin that gorus reads.
 type hookPayload struct {
-	Event  string `json:"hook_event_name"`
-	Prompt string `json:"prompt"`
-	Cwd    string `json:"cwd"`
+	Event      string `json:"hook_event_name"`
+	Prompt     string `json:"prompt"`
+	Cwd        string `json:"cwd"`
+	Transcript string `json:"transcript_path"`  // Stop
+	StopActive bool   `json:"stop_hook_active"` // Stop: the agent is already going on because of a Stop hook
 }
 
-const hookUsage = `usage: gorus hook [-ns name|auto] [-k 3] [-budget 300] [-min 2] [-format claude|text]
+const hookUsage = `usage: gorus hook [-ns name|auto] [-k 3] [-budget 300] [-min 2] [-nudge 5] [-format claude|text]
 
 Reads a Claude Code hook payload (JSON) on stdin. For UserPromptSubmit it adds
 the memories that match the prompt, and nothing when none is relevant enough;
-for SessionStart a one-line note on the memory store. Plain text on stdin is
-treated as a prompt and answered as plain text.
+for SessionStart a one-line note on the memory store. For Stop, when the turn
+brought the work since the last memory_store to -nudge file edits (a commit
+counts as all of them), it asks the agent once to store one line or nothing;
+-nudge 0 (or GORUS_NUDGE=0) turns that off. Plain text on stdin is treated as
+a prompt and answered as plain text.
 
 ~/.claude/settings.json:
   {"hooks": {
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "gorus hook"}]}],
-    "SessionStart":     [{"hooks": [{"type": "command", "command": "gorus hook"}]}]}}`
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "gorus hook"}]}],
+    "Stop":             [{"hooks": [{"type": "command", "command": "gorus hook"}]}]}}`
 
 // hookCmd never fails: a memory hook must not block or break the user's
 // prompt, so problems go to stderr and the exit status stays 0.
@@ -49,6 +56,7 @@ func runHook(args []string, stdin io.Reader, stdout io.Writer) error {
 	budget := fs.Int("budget", 300, "token cap")
 	floor := fs.Float64("min", mem.RecallFloor, "relevance floor")
 	format := fs.String("format", "", "claude or text")
+	nudge := fs.Int("nudge", envInt("GORUS_NUDGE", defaultNudge), "file edits before a Stop asks for a memory (0 = off)")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			fmt.Fprintln(os.Stderr, hookUsage)
@@ -99,6 +107,8 @@ func runHook(args []string, stdin io.Reader, stdout io.Writer) error {
 		text, err = recallText(p.Prompt, namespace, *k, *budget, *floor)
 	case "SessionStart":
 		text, err = sessionText(namespace, *k, *budget)
+	case "Stop":
+		text, err = stopText(p, *nudge)
 	}
 	if err != nil || text == "" {
 		return err
@@ -109,10 +119,20 @@ func runHook(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	enc := json.NewEncoder(stdout)
 	enc.SetEscapeHTML(false)
+	if p.Event == "Stop" {
+		return enc.Encode(map[string]any{"decision": "block", "reason": text})
+	}
 	return enc.Encode(map[string]any{"hookSpecificOutput": map[string]any{
 		"hookEventName":     p.Event,
 		"additionalContext": text,
 	}})
+}
+
+func envInt(key string, def int) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key))); err == nil {
+		return n
+	}
+	return def
 }
 
 // openForHook opens the store without exiting on a bad embedder setting, as
