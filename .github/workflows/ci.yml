@@ -30,4 +30,6 @@ jobs:
         run: go test -race ./...
       - name: docs/llms-full.txt is current
         if: matrix.os == 'ubuntu-latest' && matrix.go == 'stable'
-        run: sh scripts/gen-llms-full.sh && git diff --exit-code docs/llms-full.txt || (echo "::error file=docs/llms-full.txt::stale: run sh scripts/gen-llms-full.sh" && exit 1)
+        run: |
+          sh scripts/gen-llms-full.sh
+          git diff --exit-code docs/llms-full.txt || { echo "::error file=docs/llms-full.txt::stale, run sh scripts/gen-llms-full.sh"; exit 1; }
