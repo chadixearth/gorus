@@ -8,6 +8,8 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/chadixearth/gorus.svg)](https://pkg.go.dev/github.com/chadixearth/gorus)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![gorus MCP server on Glama](https://glama.ai/mcp/servers/chadixearth/gorus/badges/score.svg)](https://glama.ai/mcp/servers/chadixearth/gorus)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-chadixearth-gorus-3e0d04bd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-chadixearth-gorus-3e0d04bd)
+
 
 **Long-term memory store and MCP server for AI coding agents (Claude Code, Cursor, Codex, Gemini CLI) in one zero-dependency static Go binary.** Agents store decisions, lessons and facts, and retrieve them with hybrid BM25 + quantized vector + rule-based entity-graph search in about a millisecond. In Claude Code, a hook adds the memories that match each prompt on its own, and nothing when none does. No Python, GPU, API key or database server is needed.
 
